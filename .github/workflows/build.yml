@@ -632,3 +632,262 @@ jobs:
           EOF
 
       # PART 1 COMPLETE
+            - name: Application and photo recognition
+        shell: bash
+        run: |
+          cat > app/src/main/java/ru/moi/uroki2/MainActivity.java <<'EOF'
+          package ru.moi.uroki2;
+          import android.app.*;
+          import android.content.*;
+          import android.os.*;
+          import android.view.*;
+          import android.widget.*;
+          import android.graphics.*;
+          import android.graphics.drawable.*;
+          import android.net.Uri;
+          import android.provider.Settings;
+          import java.io.*;
+          import java.time.*;
+          import java.util.*;
+          import com.googlecode.tesseract.android.TessBaseAPI;
+
+          public class MainActivity extends Activity{
+          LinearLayout root;
+          TextView title,time,sub;
+          ProgressBar bar;
+          EditText[][] a=new EditText[7][8],r=new EditText[7][8];
+          EditText[] st=new EditText[8],en=new EditText[8];
+          LinearLayout[] panels=new LinearLayout[7];
+          SharedPreferences p;
+          Handler h=new Handler(Looper.getMainLooper());
+          int day;
+          int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
+          GradientDrawable bg(int c){
+          GradientDrawable g=new GradientDrawable();
+          g.setColor(c);g.setCornerRadius(dp(15));return g;}
+          LinearLayout box(int o){
+          LinearLayout l=new LinearLayout(this);l.setOrientation(o);return l;}
+          TextView text(String s,int n){
+          TextView t=new TextView(this);t.setText(s);t.setTextSize(n);
+          t.setTextColor(Color.WHITE);t.setPadding(dp(6),dp(8),dp(6),dp(8));return t;}
+          Button btn(String s){
+          Button b=new Button(this);b.setText(s);b.setAllCaps(false);
+          b.setTextColor(Color.WHITE);b.setTextSize(16);
+          b.setBackground(bg(0xff27272a));
+          LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(-1,dp(50));
+          q.setMargins(0,dp(5),0,dp(5));b.setLayoutParams(q);return b;}
+          EditText field(String v,String hint){
+          EditText e=new EditText(this);e.setText(v);e.setHint(hint);
+          e.setSingleLine();e.setTextSize(15);e.setTextColor(Color.WHITE);
+          e.setHintTextColor(0xff999999);return e;}
+          LinearLayout.LayoutParams w(float n){
+          return new LinearLayout.LayoutParams(0,-2,n);}
+          void msg(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+          void show(int d){
+          day=d;for(int i=0;i<7;i++)panels[i].setVisibility(i==d?0:8);}
+          protected void onCreate(Bundle z){
+          super.onCreate(z);p=Schedule.prefs(this);
+          getWindow().setStatusBarColor(0xff101012);
+          ScrollView scroll=new ScrollView(this);
+          scroll.setBackgroundColor(0xff101012);
+          root=box(1);root.setPadding(dp(15),dp(20),dp(15),dp(40));
+          scroll.addView(root);setContentView(scroll);
+          root.addView(text("Мои уроки",31));
+          LinearLayout card=box(1);
+          card.setBackground(bg(0xff202023));
+          card.setPadding(dp(13),dp(10),dp(13),dp(10));
+          title=text("",22);time=text("",32);sub=text("",15);
+          title.setTypeface(null,1);time.setTypeface(null,1);
+          bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+          bar.setMax(1000);bar.setIndeterminate(false);
+          bar.setProgressTintList(null);bar.setProgressBackgroundTintList(null);
+          bar.setProgressDrawable(getDrawable(R.drawable.progress_line));
+          card.addView(title);card.addView(time);
+          card.addView(bar,new LinearLayout.LayoutParams(-1,dp(6)));
+          card.addView(sub);root.addView(card);
+          root.addView(text("Расписание на неделю",21));
+          LinearLayout days=box(0);root.addView(days);
+          for(int d=0;d<7;d++){
+          final int k=d;
+          Button b=btn(Schedule.SHORT[d]);b.setTextSize(13);
+          b.setMinimumWidth(0);b.setMinWidth(0);b.setPadding(0,0,0,0);
+          b.setOnClickListener(v->show(k));days.addView(b,w(1));
+          panels[d]=box(1);root.addView(panels[d]);
+          panels[d].addView(text(Schedule.DAYS[d],20));
+          for(int i=0;i<8;i++){
+          LinearLayout row=box(0);row.setGravity(16);
+          row.addView(text((i+1)+".",15));
+          a[d][i]=field(p.getString(Schedule.lessonKey(d,i),""),"Предмет");
+          r[d][i]=field(p.getString(Schedule.roomKey(d,i),""),"Каб.");
+          row.addView(a[d][i],w(3));row.addView(r[d][i],w(1.2f));
+          panels[d].addView(row);}}
+          show(LocalDate.now().getDayOfWeek().getValue()-1);
+          Button photo=btn("Загрузить предметы по фото");
+          photo.setBackground(bg(0xff166534));
+          photo.setOnClickListener(v->{
+          Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+          i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+          startActivityForResult(i,5);});root.addView(photo);
+          root.addView(text("Для фото выдели только столбец предметов одного дня. Кабинеты вводятся отдельно.",13));
+          Button save=btn("Сохранить расписание");
+          save.setBackground(bg(0xff16a34a));save.setOnClickListener(v->save());
+          root.addView(save);
+          Button bells=btn("Настроить звонки");root.addView(bells);
+          LinearLayout block=box(1);block.setVisibility(8);root.addView(block);
+          bells.setOnClickListener(v->block.setVisibility(block.getVisibility()==8?0:8));
+          for(int i=0;i<8;i++){
+          LinearLayout row=box(0);row.addView(text((i+1)+".",16));
+          st[i]=field(p.getString("s"+i,Schedule.START[i]),"Начало");
+          en[i]=field(p.getString("e"+i,Schedule.END[i]),"Конец");
+          row.addView(st[i],w(1));row.addView(en[i],w(1));block.addView(row);}
+          Button sb=btn("Сохранить звонки");
+          sb.setOnClickListener(v->save());block.addView(sb);
+          root.addView(text("Виджет",21));
+          root.addView(text("Зажми рабочий стол → Виджеты → Мои уроки 2.0",15));
+          if(Build.VERSION.SDK_INT>=31){
+          Button b=btn("Точное обновление виджета");
+          b.setOnClickListener(v->{try{
+          if(getSystemService(AlarmManager.class).canScheduleExactAlarms()){
+          msg("Уже включено");return;}
+          startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+          Uri.parse("package:"+getPackageName())));
+          }catch(Exception e){msg("Открой настройки будильников");}});
+          root.addView(b);}
+          root.addView(text("Мои уроки 2.0",13));}
+          String val(EditText e){return e.getText().toString().trim();}
+          void save(){
+          SharedPreferences.Editor edit=p.edit();LocalTime last=null;
+          try{for(int i=0;i<8;i++){
+          String x=val(st[i]),y=val(en[i]);
+          if(!x.matches("\\d\\d:\\d\\d")||!y.matches("\\d\\d:\\d\\d"))throw new Exception();
+          LocalTime s=LocalTime.parse(x),e=LocalTime.parse(y);
+          if(!e.isAfter(s)||(last!=null&&s.isBefore(last)))throw new Exception();
+          last=e;edit.putString("s"+i,x).putString("e"+i,y);}}
+          catch(Exception e){msg("Проверь звонки. Формат 08:15");return;}
+          for(int d=0;d<7;d++)for(int i=0;i<8;i++){
+          edit.putString(Schedule.lessonKey(d,i),val(a[d][i]));
+          edit.putString(Schedule.roomKey(d,i),val(r[d][i]));}
+          edit.apply();SchoolWidget.refresh(this);msg("Сохранено!");}
+          Runnable tick=new Runnable(){public void run(){
+          Schedule.State s=Schedule.get(MainActivity.this);
+          title.setText(s.title);sub.setText(s.subtitle);
+          bar.setVisibility(s.progress?0:8);bar.setProgress(s.value());
+          time.setVisibility(s.target>0?0:8);
+          long n=Math.max(0,(s.target-System.currentTimeMillis()+999)/1000);
+          time.setText(n>=3600?String.format(Locale.ROOT,"%02d:%02d:%02d",n/3600,n/60%60,n%60):
+          String.format(Locale.ROOT,"%02d:%02d",n/60,n%60));
+          h.postDelayed(this,1000);}};
+          protected void onResume(){super.onResume();h.post(tick);SchoolWidget.refresh(this);}
+          protected void onPause(){h.removeCallbacks(tick);super.onPause();}
+
+          protected void onActivityResult(int q,int result,Intent data){
+          super.onActivityResult(q,result,data);
+          if(q!=5||result!=RESULT_OK||data==null||data.getData()==null)return;
+          try{
+          Uri u=data.getData();
+          BitmapFactory.Options o=new BitmapFactory.Options();
+          o.inJustDecodeBounds=true;
+          try(InputStream in=getContentResolver().openInputStream(u)){
+          BitmapFactory.decodeStream(in,null,o);}
+          o.inJustDecodeBounds=false;o.inSampleSize=1;
+          while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>2500)o.inSampleSize*=2;
+          Bitmap img;
+          try(InputStream in=getContentResolver().openInputStream(u)){
+          img=BitmapFactory.decodeStream(in,null,o);}
+          if(img==null)throw new Exception();
+          choose(img);
+          }catch(Exception e){msg("Не удалось открыть фото");}}
+
+          void choose(Bitmap img){
+          LinearLayout l=box(1);
+          l.addView(text("Коснись двух углов столбца предметов: сначала верхнего левого, затем нижнего правого.",14));
+          ImageView iv=new ImageView(this);
+          iv.setImageBitmap(img);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+          l.addView(iv,new LinearLayout.LayoutParams(-1,
+          (int)(getResources().getDisplayMetrics().heightPixels*0.42)));
+          TextView status=text("Выбери верхний левый угол",14);
+          l.addView(status);
+          int[] xy=new int[4],count={0};
+          iv.setOnTouchListener((v,e)->{
+          if(e.getAction()==MotionEvent.ACTION_DOWN){
+          Matrix m=new Matrix();iv.getImageMatrix().invert(m);
+          float[] f={e.getX(),e.getY()};m.mapPoints(f);
+          if(count[0]>=2)count[0]=0;
+          int k=count[0]*2;
+          xy[k]=Math.max(0,Math.min(img.getWidth(),(int)f[0]));
+          xy[k+1]=Math.max(0,Math.min(img.getHeight(),(int)f[1]));
+          count[0]++;
+          status.setText(count[0]==1?"Теперь нижний правый угол":"Готово. Нажми «Распознать»");}
+          return true;});
+          l.addView(text("Количество строк с уроками:",14));
+          Spinner sp=new Spinner(this);
+          sp.setAdapter(new ArrayAdapter<String>(this,
+          android.R.layout.simple_spinner_dropdown_item,
+          new String[]{"1","2","3","4","5","6","7","8"}));
+          sp.setSelection(7);l.addView(sp);
+          new AlertDialog.Builder(this).setTitle(Schedule.DAYS[day])
+          .setView(l).setNegativeButton("Отмена",null)
+          .setPositiveButton("Распознать",(d,k)->{
+          if(count[0]!=2||xy[2]-xy[0]<20||xy[3]-xy[1]<20){
+          msg("Область выбрана неверно");return;}
+          Bitmap b=Bitmap.createBitmap(img,xy[0],xy[1],xy[2]-xy[0],xy[3]-xy[1]);
+          read(b,sp.getSelectedItemPosition()+1,day);}).show();}
+
+          void read(Bitmap img,int rows,int d){
+          msg("Распознаю расписание…");
+          new Thread(()->{
+          TessBaseAPI api=null;
+          try{
+          File base=new File(getFilesDir(),"ocr");
+          File dir=new File(base,"tessdata");dir.mkdirs();
+          File model=new File(dir,"rus.traineddata");
+          try(InputStream in=getAssets().open("rus.traineddata");
+          FileOutputStream out=new FileOutputStream(model)){
+          byte[] buf=new byte[32768];int n;
+          while((n=in.read(buf))!=-1)out.write(buf,0,n);}
+          api=new TessBaseAPI();
+          if(!api.init(base.getAbsolutePath()+"/","rus"))throw new Exception();
+          api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK);
+          String[] names=new String[rows];
+          Bitmap b=Bitmap.createScaledBitmap(img,1200,rows*110,true);
+          for(int i=0;i<rows;i++){
+          Bitmap row=Bitmap.createBitmap(b,5,i*110+5,1190,100);
+          Bitmap clean=Bitmap.createBitmap(1190,100,Bitmap.Config.ARGB_8888);
+          Canvas c=new Canvas(clean);c.drawColor(Color.WHITE);
+          Paint paint=new Paint();ColorMatrix cm=new ColorMatrix();
+          cm.setSaturation(0);paint.setColorFilter(new ColorMatrixColorFilter(cm));
+          c.drawBitmap(row,0,0,paint);
+          api.setImage(clean);
+          String s=api.getUTF8Text();
+          names[i]=s==null?"":s.replace('\n',' ').replace('|',' ').trim();
+          api.clear();clean.recycle();row.recycle();}
+          runOnUiThread(()->{
+          show(d);
+          for(int i=0;i<rows;i++)if(!names[i].isEmpty())a[d][i].setText(names[i]);
+          msg("Проверь предметы и нажми «Сохранить расписание»");});
+          }catch(Exception|LinkageError e){
+          runOnUiThread(()->msg("Ошибка распознавания фотографии"));}
+          finally{if(api!=null)api.end();}
+          }).start();}
+          }
+          EOF
+
+      - name: Download Russian OCR model
+        run: |
+          curl -fL --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata/3.04.00/rus.traineddata" -o app/src/main/assets/rus.traineddata
+          test "$(stat -c%s app/src/main/assets/rus.traineddata)" -gt 100000
+
+      - name: Build APK
+        run: |
+          gradle --no-daemon assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk Moi-Uroki-2.0.apk
+
+      - name: Download APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moi-Uroki-2.0
+          path: Moi-Uroki-2.0.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      # APPLICATION COMPLETE
