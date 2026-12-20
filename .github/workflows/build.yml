@@ -323,4 +323,312 @@ jobs:
                   "11:45","12:35","13:25","14:15"
               };
 
-              static final 
+                            static final String[] END={
+                  "08:55","09:45","10:45","11:35",
+                  "12:25","13:15","14:05","14:55"
+              };
+
+              static SharedPreferences prefs(Context c) {
+                  return c.getSharedPreferences("school2",0);
+              }
+
+              static String lessonKey(int d,int i) {
+                  return "lesson_"+d+"_"+i;
+              }
+
+              static String roomKey(int d,int i) {
+                  return "room_"+d+"_"+i;
+              }
+
+              static class Lesson {
+                  String name,room;
+                  int number;
+                  ZonedDateTime start,end;
+
+                  String full() {
+                      return name+(room.isEmpty()?"":" · "+room);
+                  }
+              }
+
+              static class State {
+                  String title="Мои уроки";
+                  String subtitle="Добавь своё расписание";
+                  long start=0;
+                  long target=0;
+                  boolean progress=false;
+
+                  int value() {
+                      if(!progress||target<=start)return 0;
+                      double elapsed=System.currentTimeMillis()-start;
+                      double total=target-start;
+                      return (int)Math.max(0,
+                          Math.min(1000,elapsed*1000.0/total));
+                  }
+              }
+
+              static String time(ZonedDateTime t) {
+                  return t.format(
+                      DateTimeFormatter.ofPattern("HH:mm"));
+              }
+
+              static State get(Context c) {
+                  SharedPreferences p=prefs(c);
+                  ZonedDateTime now=ZonedDateTime.now();
+                  LocalDate today=now.toLocalDate();
+
+                  ArrayList<Lesson> future=new ArrayList<>();
+                  Lesson previous=null;
+
+                  for(int offset=0;offset<=7;offset++) {
+                      LocalDate date=today.plusDays(offset);
+                      int day=date.getDayOfWeek().getValue()-1;
+
+                      for(int i=0;i<COUNT;i++) {
+                          String name=p.getString(
+                              lessonKey(day,i),"").trim();
+
+                          if(name.isEmpty())continue;
+
+                          Lesson l=new Lesson();
+                          l.name=name;
+                          l.room=p.getString(
+                              roomKey(day,i),"").trim();
+                          l.number=i+1;
+
+                          l.start=date.atTime(LocalTime.parse(
+                              p.getString("s"+i,START[i])
+                          )).atZone(now.getZone());
+
+                          l.end=date.atTime(LocalTime.parse(
+                              p.getString("e"+i,END[i])
+                          )).atZone(now.getZone());
+
+                          if(!l.end.isAfter(now)) {
+                              if(offset==0)previous=l;
+                          } else {
+                              future.add(l);
+                          }
+                      }
+                  }
+
+                  State s=new State();
+                  if(future.isEmpty())return s;
+
+                  Lesson l=future.get(0);
+                  boolean same=l.start.toLocalDate().equals(today);
+
+                  if(!now.isBefore(l.start)) {
+                      s.title=l.full();
+                      s.start=l.start.toInstant().toEpochMilli();
+                      s.target=l.end.toInstant().toEpochMilli();
+                      s.progress=true;
+
+                      if(future.size()>1&&
+                          future.get(1).start.toLocalDate().equals(today)) {
+                          Lesson n=future.get(1);
+                          s.subtitle="До "+time(l.end)+
+                              " · Далее: "+n.name;
+                      } else {
+                          s.subtitle="До "+time(l.end)+
+                              " · Последний урок";
+                      }
+
+                  } else if(same&&previous!=null) {
+                      s.title="Перемена";
+                      s.start=previous.end.toInstant().toEpochMilli();
+                      s.target=l.start.toInstant().toEpochMilli();
+                      s.progress=true;
+                      s.subtitle="До "+time(l.start)+
+                          " · "+l.full();
+
+                  } else if(same) {
+                      s.title="До первого урока";
+                      s.subtitle=l.full()+" · "+time(l.start);
+                      s.target=l.start.toInstant().toEpochMilli();
+
+                  } else {
+                      s.title="Сейчас нет уроков";
+
+                      boolean tomorrow=l.start.toLocalDate()
+                          .equals(today.plusDays(1));
+
+                      String day=tomorrow?"Завтра":
+                          DAYS[l.start.getDayOfWeek().getValue()-1];
+
+                      s.subtitle=day+": "+l.name+
+                          " · "+time(l.start);
+                  }
+
+                  return s;
+              }
+          }
+          EOF
+
+      - name: Compact widget
+        shell: bash
+        run: |
+          cat > app/src/main/java/ru/moi/uroki2/SchoolWidget.java <<'EOF'
+          package ru.moi.uroki2;
+
+          import android.app.*;
+          import android.appwidget.*;
+          import android.content.*;
+          import android.os.*;
+          import android.view.View;
+          import android.widget.RemoteViews;
+          import java.time.*;
+
+          public class SchoolWidget extends AppWidgetProvider {
+
+              static final String REFRESH="ru.moi.uroki2.REFRESH";
+
+              static PendingIntent alarmIntent(Context c,int id) {
+                  Intent i=new Intent(c,SchoolWidget.class);
+                  i.setAction(REFRESH);
+
+                  return PendingIntent.getBroadcast(c,id,i,
+                      PendingIntent.FLAG_UPDATE_CURRENT|
+                      PendingIntent.FLAG_IMMUTABLE);
+              }
+
+              @Override
+              public void onUpdate(Context c,
+                  AppWidgetManager manager,int[] ids) {
+                  refresh(c);
+              }
+
+              @Override
+              public void onReceive(Context c,Intent i) {
+                  super.onReceive(c,i);
+                  String a=i.getAction();
+
+                  if(REFRESH.equals(a)||
+                      Intent.ACTION_BOOT_COMPLETED.equals(a)||
+                      Intent.ACTION_TIME_CHANGED.equals(a)||
+                      Intent.ACTION_TIMEZONE_CHANGED.equals(a)||
+                      Intent.ACTION_DATE_CHANGED.equals(a)||
+                      "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(a)) {
+                      refresh(c);
+                  }
+              }
+
+              static boolean exact(AlarmManager alarm) {
+                  return Build.VERSION.SDK_INT<31||
+                      alarm.canScheduleExactAlarms();
+              }
+
+              static void refresh(Context c) {
+                  AppWidgetManager manager=
+                      AppWidgetManager.getInstance(c);
+
+                  int[] ids=manager.getAppWidgetIds(
+                      new ComponentName(c,SchoolWidget.class));
+
+                  if(ids.length==0)return;
+
+                  Schedule.State s=Schedule.get(c);
+
+                  RemoteViews v=new RemoteViews(
+                      c.getPackageName(),R.layout.widget);
+
+                  v.setTextViewText(R.id.title,s.title);
+                  v.setTextViewText(R.id.subtitle,s.subtitle);
+
+                  v.setViewVisibility(R.id.line,
+                      s.progress?View.VISIBLE:View.GONE);
+
+                  v.setProgressBar(R.id.line,1000,s.value(),false);
+
+                  if(s.target>0) {
+                      long remaining=Math.max(0,
+                          s.target-System.currentTimeMillis());
+
+                      v.setViewVisibility(R.id.timer,View.VISIBLE);
+                      v.setChronometerCountDown(R.id.timer,true);
+                      v.setChronometer(R.id.timer,
+                          SystemClock.elapsedRealtime()+remaining,
+                          null,true);
+                  } else {
+                      v.setChronometer(R.id.timer,
+                          SystemClock.elapsedRealtime(),null,false);
+                      v.setViewVisibility(R.id.timer,View.GONE);
+                  }
+
+                  Intent launch=new Intent(c,MainActivity.class);
+
+                  PendingIntent open=PendingIntent.getActivity(
+                      c,1,launch,
+                      PendingIntent.FLAG_UPDATE_CURRENT|
+                      PendingIntent.FLAG_IMMUTABLE);
+
+                  v.setOnClickPendingIntent(R.id.box,open);
+                  manager.updateAppWidget(ids,v);
+
+                  AlarmManager alarm=
+                      c.getSystemService(AlarmManager.class);
+
+                  PendingIntent boundary=alarmIntent(c,20);
+                  PendingIntent progress=alarmIntent(c,21);
+
+                  alarm.cancel(boundary);
+                  alarm.cancel(progress);
+
+                  long now=System.currentTimeMillis();
+
+                  long midnight=LocalDate.now().plusDays(1)
+                      .atStartOfDay(ZoneId.systemDefault())
+                      .toInstant().toEpochMilli();
+
+                  long when=s.target>0?
+                      Math.min(s.target,midnight):midnight;
+
+                  when=Math.max(when,now+500);
+
+                  try {
+                      if(exact(alarm)) {
+                          alarm.setExactAndAllowWhileIdle(
+                              AlarmManager.RTC_WAKEUP,
+                              when,boundary);
+                      } else {
+                          alarm.setAndAllowWhileIdle(
+                              AlarmManager.RTC_WAKEUP,
+                              when,boundary);
+                      }
+                  } catch(SecurityException ex) {
+                      alarm.setAndAllowWhileIdle(
+                          AlarmManager.RTC_WAKEUP,when,boundary);
+                  }
+
+                  long minute=(now/60000L+1)*60000L;
+
+                  if(s.progress&&minute<when) {
+                      try {
+                          if(exact(alarm)) {
+                              alarm.setExact(
+                                  AlarmManager.RTC,
+                                  minute,progress);
+                          } else {
+                              alarm.set(
+                                  AlarmManager.RTC,
+                                  minute,progress);
+                          }
+                      } catch(SecurityException ex) {
+                          alarm.set(
+                              AlarmManager.RTC,
+                              minute,progress);
+                      }
+                  }
+              }
+
+              @Override
+              public void onDisabled(Context c) {
+                  AlarmManager alarm=
+                      c.getSystemService(AlarmManager.class);
+                  alarm.cancel(alarmIntent(c,20));
+                  alarm.cancel(alarmIntent(c,21));
+                  super.onDisabled(c);
+              }
+          }
+          EOF
+
+      # PART 1 COMPLETE
