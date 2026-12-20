@@ -1,4 +1,4 @@
-name: Moi Uroki 2.1
+name: Moi Uroki 2.2
 
 on:
   push:
@@ -35,7 +35,7 @@ jobs:
       - name: Create Android Project
         shell: bash
         run: |
-          mkdir -p app/src/main/java/ru/moi/uroki21
+          mkdir -p app/src/main/java/ru/moi/uroki22
           mkdir -p app/src/main/res/{layout,drawable,xml,values}
           mkdir -p app/src/main/assets
 
@@ -75,15 +75,15 @@ jobs:
           }
 
           android {
-              namespace 'ru.moi.uroki21'
+              namespace 'ru.moi.uroki22'
               compileSdk 35
 
               defaultConfig {
-                  applicationId "ru.moi.uroki21"
+                  applicationId "ru.moi.uroki22"
                   minSdk 26
                   targetSdk 34
-                  versionCode 21
-                  versionName "2.1"
+                  versionCode 22
+                  versionName "2.2"
               }
 
               compileOptions {
@@ -110,12 +110,12 @@ jobs:
               <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
               <application
-                  android:label="Мои уроки 2.1"
+                  android:label="Мои уроки 2.2"
                   android:icon="@drawable/app_icon"
                   android:theme="@android:style/Theme.Material.NoActionBar"
                   android:allowBackup="false"
-                  android:supportsRtl="true"
-                  android:largeHeap="true">
+                  android:largeHeap="true"
+                  android:supportsRtl="true">
 
                   <activity
                       android:name=".MainActivity"
@@ -132,7 +132,7 @@ jobs:
                   <receiver
                       android:name=".SchoolWidget"
                       android:exported="false"
-                      android:label="Мои уроки 2.1">
+                      android:label="Мои уроки 4×1">
 
                       <intent-filter>
                           <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -146,6 +146,21 @@ jobs:
                       <meta-data
                           android:name="android.appwidget.provider"
                           android:resource="@xml/widget_info"/>
+
+                  </receiver>
+
+                  <receiver
+                      android:name=".SquareWidget"
+                      android:exported="false"
+                      android:label="Мои уроки 2×2">
+
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                      </intent-filter>
+
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/square_info"/>
 
                   </receiver>
 
@@ -177,11 +192,11 @@ jobs:
           </vector>
           EOF
 
-      - name: Schedule Engine
+      - name: Schedule Engine 2.2
         shell: bash
         run: |
-          cat > app/src/main/java/ru/moi/uroki21/Schedule.java <<'EOF'
-          package ru.moi.uroki21;
+          cat > app/src/main/java/ru/moi/uroki22/Schedule.java <<'EOF'
+          package ru.moi.uroki22;
 
           import android.content.*;
           import java.util.*;
@@ -197,6 +212,12 @@ jobs:
                   "Пн","Вт","Ср","Чт","Пт","Сб","Вс"
               };
 
+              static final String[] MONTH={
+                  "янв.","фев.","мар.","апр.",
+                  "мая","июн.","июл.","авг.",
+                  "сент.","окт.","нояб.","дек."
+              };
+
               static final String[] START={
                   "08:15","09:05","10:05","10:55",
                   "11:45","12:35","13:25","14:15"
@@ -208,22 +229,36 @@ jobs:
               };
 
               static SharedPreferences prefs(Context c){
-                  return c.getSharedPreferences("school21",0);
+                  return c.getSharedPreferences("school22",0);
+              }
+
+              static int day(Calendar c){
+                  return (c.get(Calendar.DAY_OF_WEEK)+5)%7;
               }
 
               static int today(){
-                  return (Calendar.getInstance()
-                      .get(Calendar.DAY_OF_WEEK)+5)%7;
+                  return day(Calendar.getInstance());
+              }
+
+              static String date(){
+                  Calendar c=Calendar.getInstance();
+                  return DAYS[day(c)]+", "+
+                      c.get(Calendar.DAY_OF_MONTH)+" "+
+                      MONTH[c.get(Calendar.MONTH)];
               }
 
               static int minutes(String s){
                   try{
-                      if(!s.matches("[0-9]{1,2}:[0-9]{2}"))return -1;
+                      if(!s.matches("[0-9]{1,2}:[0-9]{2}"))
+                          return -1;
+
                       String[] a=s.split(":");
                       int h=Integer.parseInt(a[0]);
                       int m=Integer.parseInt(a[1]);
+
                       if(h>23||m>59)return -1;
                       return h*60+m;
+
                   }catch(Exception e){
                       return -1;
                   }
@@ -232,45 +267,91 @@ jobs:
               static long time(Calendar date,String s){
                   Calendar c=(Calendar)date.clone();
                   int m=minutes(s);
+
                   c.set(Calendar.HOUR_OF_DAY,m/60);
                   c.set(Calendar.MINUTE,m%60);
                   c.set(Calendar.SECOND,0);
                   c.set(Calendar.MILLISECOND,0);
+
                   return c.getTimeInMillis();
               }
 
               static class State{
+
                   String title="Сейчас нет уроков";
                   String sub="Расписание не заполнено";
+                  String detail="";
+                  String bottom="";
+                  String extra="";
+
                   long start=0;
                   long target=0;
+
                   boolean timer=false;
                   boolean line=false;
 
                   int progress(){
                       if(!line||target<=start)return 0;
-                      long v=(System.currentTimeMillis()-start)
+
+                      long n=(System.currentTimeMillis()-start)
                           *1000/(target-start);
-                      return (int)Math.max(0,Math.min(1000,v));
+
+                      return (int)Math.max(0,Math.min(1000,n));
                   }
               }
 
+              static String lesson(
+                  SharedPreferences p,int d,int i
+              ){
+                  return p.getString("l"+d+"_"+i,"").trim();
+              }
+
+              static String room(
+                  SharedPreferences p,int d,int i
+              ){
+                  return p.getString("r"+d+"_"+i,"").trim();
+              }
+
               static State get(Context context){
+
                   SharedPreferences p=prefs(context);
-                  State state=new State();
+                  State s=new State();
+
                   long now=System.currentTimeMillis();
                   Calendar date=Calendar.getInstance();
+
+                  int current=day(date);
+                  boolean filled=false;
+
+                  for(int i=0;i<8;i++){
+                      if(!lesson(p,current,i).isEmpty()){
+                          filled=true;
+                          break;
+                      }
+                  }
+
+                  boolean weekend=current>=5&&!filled;
+
+                  if(weekend){
+                      s.title="Выходной";
+                      s.detail="Сегодня нет уроков";
+                      s.sub="Сегодня нет уроков";
+                  }
+
                   long previous=0;
 
                   for(int offset=0;offset<=7;offset++){
 
-                      int d=(date.get(Calendar.DAY_OF_WEEK)+5)%7;
+                      int d=day(date);
 
                       for(int i=0;i<8;i++){
-                          String name=p.getString("l"+d+"_"+i,"").trim();
-                          String room=p.getString("r"+d+"_"+i,"").trim();
+
+                          String name=lesson(p,d,i);
 
                           if(name.isEmpty())continue;
+
+                          String r=room(p,d,i);
+                          String cabinet=r.isEmpty()?"":"Каб. "+r;
 
                           String a=p.getString("s"+i,START[i]);
                           String b=p.getString("e"+i,END[i]);
@@ -285,81 +366,106 @@ jobs:
 
                           if(offset==0&&now>=start&&now<end){
 
-                              state.title=name;
-                              state.sub="До "+b;
+                              s.title=name;
+                              s.detail=cabinet;
+                              s.bottom="До "+b;
+                              s.sub="До "+b;
 
-                              if(!room.isEmpty())
-                                  state.sub+=" · Каб. "+room;
+                              if(!cabinet.isEmpty())
+                                  s.sub+=" · "+cabinet;
 
                               for(int j=i+1;j<8;j++){
-                                  String next=p.getString(
-                                      "l"+d+"_"+j,""
-                                  ).trim();
+
+                                  String next=lesson(p,d,j);
 
                                   if(!next.isEmpty()){
-                                      state.sub+=" · Далее: "+next;
+                                      s.extra="Далее: "+next;
+                                      s.sub+=" · "+s.extra;
                                       break;
                                   }
                               }
 
-                              state.start=start;
-                              state.target=end;
-                              state.timer=true;
-                              state.line=true;
-                              return state;
+                              s.start=start;
+                              s.target=end;
+                              s.timer=true;
+                              s.line=true;
+
+                              return s;
                           }
 
-                          if(now<start){
+                          if(start>now){
 
-                              state.target=start;
+                              s.target=start;
 
                               if(offset==0){
 
-                                  state.timer=true;
+                                  s.timer=true;
 
                                   if(previous>0){
-                                      state.title="Перемена";
-                                      state.start=previous;
-                                      state.line=true;
+                                      s.title="Перемена";
+                                      s.start=previous;
+                                      s.line=true;
                                   }else{
-                                      state.title="До начала уроков";
+                                      s.title="До начала уроков";
                                   }
 
-                                  state.sub=name+" · "+a;
+                                  s.detail=cabinet;
+                                  s.bottom="Далее: "+name;
+                                  s.extra="Начало в "+a;
 
-                                  if(!room.isEmpty())
-                                      state.sub+=" · Каб. "+room;
+                                  s.sub=name+" · "+a;
+
+                                  if(!cabinet.isEmpty())
+                                      s.sub+=" · "+cabinet;
 
                               }else{
 
-                                  state.title="Сейчас нет уроков";
-
-                                  String label=offset==1
+                                  String label=offset==1&&!weekend
                                       ?"Завтра":DAYS[d];
 
-                                  state.sub=label+": "+name+" · "+a;
+                                  s.title=weekend
+                                      ?"Выходной"
+                                      :"Сейчас нет уроков";
+
+                                  s.detail=weekend
+                                      ?"Сегодня нет уроков"
+                                      :"Ближайший урок";
+
+                                  s.bottom=label+": "+name;
+
+                                  s.extra=a;
+
+                                  if(!cabinet.isEmpty())
+                                      s.extra+=" · "+cabinet;
+
+                                  s.sub=label+": "+name+" · "+a;
                               }
 
-                              return state;
+                              return s;
                           }
                       }
 
                       date.add(Calendar.DAY_OF_MONTH,1);
                   }
 
-                  return state;
+                  if(!weekend)
+                      s.detail="Расписание не заполнено";
+
+                  return s;
               }
 
               static String remaining(long target){
+
                   long t=Math.max(
                       0,(target-System.currentTimeMillis()+999)/1000
                   );
 
-                  if(t>=3600)
+                  if(t>=3600){
                       return String.format(
                           Locale.ROOT,"%d:%02d:%02d",
                           t/3600,(t/60)%60,t%60
                       );
+                  }
 
                   return String.format(
                       Locale.ROOT,"%02d:%02d",t/60,t%60
@@ -368,7 +474,7 @@ jobs:
           }
           EOF
 
-      - name: Compact Widget
+      - name: Widget Resources
         shell: bash
         run: |
           cat > app/src/main/res/xml/widget_info.xml <<'EOF'
@@ -383,6 +489,21 @@ jobs:
               android:resizeMode="horizontal|vertical"
               android:updatePeriodMillis="1800000"
               android:initialLayout="@layout/widget"
+              android:widgetCategory="home_screen"/>
+          EOF
+
+          cat > app/src/main/res/xml/square_info.xml <<'EOF'
+          <appwidget-provider
+              xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="110dp"
+              android:minHeight="110dp"
+              android:minResizeWidth="110dp"
+              android:minResizeHeight="110dp"
+              android:targetCellWidth="2"
+              android:targetCellHeight="2"
+              android:resizeMode="horizontal|vertical"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/square"
               android:widgetCategory="home_screen"/>
           EOF
 
@@ -407,10 +528,12 @@ jobs:
                   <clip
                       android:clipOrientation="horizontal"
                       android:gravity="left">
+
                       <shape>
                           <solid android:color="#4ADE80"/>
                           <corners android:radius="4dp"/>
                       </shape>
+
                   </clip>
               </item>
 
@@ -425,10 +548,10 @@ jobs:
               android:layout_height="match_parent"
               android:orientation="vertical"
               android:gravity="center_vertical"
-              android:paddingLeft="15dp"
-              android:paddingRight="15dp"
-              android:paddingTop="7dp"
-              android:paddingBottom="7dp"
+              android:paddingLeft="14dp"
+              android:paddingRight="14dp"
+              android:paddingTop="6dp"
+              android:paddingBottom="6dp"
               android:background="@drawable/widget_bg">
 
               <LinearLayout
@@ -456,7 +579,7 @@ jobs:
                       android:textColor="#4ADE80"
                       android:textSize="18sp"
                       android:textStyle="bold"
-                      android:layout_marginLeft="8dp"
+                      android:layout_marginLeft="7dp"
                       android:countDown="true"/>
 
               </LinearLayout>
@@ -477,7 +600,7 @@ jobs:
                   style="?android:attr/progressBarStyleHorizontal"
                   android:layout_width="match_parent"
                   android:layout_height="5dp"
-                  android:layout_marginTop="7dp"
+                  android:layout_marginTop="6dp"
                   android:max="1000"
                   android:indeterminate="false"
                   android:progressDrawable="@drawable/progress_line"/>
@@ -485,8 +608,115 @@ jobs:
           </LinearLayout>
           EOF
 
-          cat > app/src/main/java/ru/moi/uroki21/SchoolWidget.java <<'EOF'
-          package ru.moi.uroki21;
+          cat > app/src/main/res/layout/square.xml <<'EOF'
+          <LinearLayout
+              xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:gravity="center_vertical"
+              android:paddingLeft="10dp"
+              android:paddingRight="10dp"
+              android:paddingTop="7dp"
+              android:paddingBottom="7dp"
+              android:background="@drawable/widget_bg">
+
+              <TextView
+                  android:id="@+id/date"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Понедельник, 21 дек."
+                  android:textColor="#A1A1AA"
+                  android:textSize="11sp"
+                  android:autoSizeTextType="uniform"
+                  android:autoSizeMinTextSize="8sp"
+                  android:autoSizeMaxTextSize="11sp"
+                  android:autoSizeStepGranularity="1sp"
+                  android:includeFontPadding="false"
+                  android:maxLines="1"
+                  android:ellipsize="end"/>
+
+              <TextView
+                  android:id="@+id/title"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="5dp"
+                  android:text="Мои уроки"
+                  android:textColor="#FFFFFF"
+                  android:textSize="16sp"
+                  android:textStyle="bold"
+                  android:autoSizeTextType="uniform"
+                  android:autoSizeMinTextSize="11sp"
+                  android:autoSizeMaxTextSize="16sp"
+                  android:autoSizeStepGranularity="1sp"
+                  android:includeFontPadding="false"
+                  android:maxLines="1"
+                  android:ellipsize="end"/>
+
+              <TextView
+                  android:id="@+id/detail"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="2dp"
+                  android:textColor="#B8B8C2"
+                  android:textSize="11sp"
+                  android:includeFontPadding="false"
+                  android:maxLines="1"
+                  android:ellipsize="end"/>
+
+              <Chronometer
+                  android:id="@+id/timer"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="4dp"
+                  android:gravity="center"
+                  android:textColor="#4ADE80"
+                  android:textSize="23sp"
+                  android:textStyle="bold"
+                  android:includeFontPadding="false"
+                  android:countDown="true"/>
+
+              <ProgressBar
+                  android:id="@+id/line"
+                  style="?android:attr/progressBarStyleHorizontal"
+                  android:layout_width="match_parent"
+                  android:layout_height="5dp"
+                  android:layout_marginTop="5dp"
+                  android:max="1000"
+                  android:indeterminate="false"
+                  android:progressDrawable="@drawable/progress_line"/>
+
+              <TextView
+                  android:id="@+id/bottom"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="6dp"
+                  android:textColor="#E4E4E7"
+                  android:textSize="12sp"
+                  android:includeFontPadding="false"
+                  android:maxLines="2"
+                  android:ellipsize="end"/>
+
+              <TextView
+                  android:id="@+id/extra"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="3dp"
+                  android:textColor="#B8B8C2"
+                  android:textSize="11sp"
+                  android:includeFontPadding="false"
+                  android:maxLines="1"
+                  android:ellipsize="end"/>
+
+          </LinearLayout>
+          EOF
+
+      - name: Two Widgets 4x1 and 2x2
+        shell: bash
+        run: |
+          cat > app/src/main/java/ru/moi/uroki22/SchoolWidget.java <<'EOF'
+          package ru.moi.uroki22;
 
           import android.app.*;
           import android.appwidget.*;
@@ -505,6 +735,7 @@ jobs:
               }
 
               public void onReceive(Context c,Intent i){
+
                   super.onReceive(c,i);
 
                   if(!AppWidgetManager.ACTION_APPWIDGET_UPDATE
@@ -514,12 +745,14 @@ jobs:
               }
 
               static PendingIntent alarm(Context c,int id){
+
                   Intent i=new Intent(c,SchoolWidget.class);
-                  i.setAction("ru.moi.uroki21.REFRESH");
+
+                  i.setAction("ru.moi.uroki22.REFRESH");
 
                   return PendingIntent.getBroadcast(
                       c,id,i,
-                      PendingIntent.FLAG_UPDATE_CURRENT |
+                      PendingIntent.FLAG_UPDATE_CURRENT|
                       PendingIntent.FLAG_IMMUTABLE
                   );
               }
@@ -527,16 +760,19 @@ jobs:
               static void plan(
                   Context c,long when,int id,boolean important
               ){
+
                   AlarmManager a=(AlarmManager)c.getSystemService(
                       Context.ALARM_SERVICE
                   );
 
                   PendingIntent p=alarm(c,id);
+
                   a.cancel(p);
 
                   if(when<=0)return;
 
                   try{
+
                       if(Build.VERSION.SDK_INT<31||
                          a.canScheduleExactAlarms()){
 
@@ -550,40 +786,61 @@ jobs:
                               );
                           }
 
-                      }else{
+                      }else if(important){
+
                           a.setAndAllowWhileIdle(
                               AlarmManager.RTC_WAKEUP,when,p
                           );
+
+                      }else{
+
+                          a.set(AlarmManager.RTC,when,p);
                       }
+
                   }catch(SecurityException e){
                       a.set(AlarmManager.RTC,when,p);
                   }
               }
 
-              static void refresh(Context c){
+              static void text(
+                  RemoteViews v,int id,String value
+              ){
 
-                  AppWidgetManager m=AppWidgetManager.getInstance(c);
+                  v.setTextViewText(id,value);
 
-                  ComponentName component=new ComponentName(
-                      c,SchoolWidget.class
+                  v.setViewVisibility(
+                      id,value.isEmpty()?View.GONE:View.VISIBLE
                   );
+              }
 
-                  int[] ids=m.getAppWidgetIds(component);
+              static void render(
+                  Context c,AppWidgetManager manager,
+                  int[] ids,Schedule.State s,boolean square
+              ){
 
-                  if(ids.length==0){
-                      plan(c,0,20,true);
-                      plan(c,0,21,false);
-                      return;
-                  }
-
-                  Schedule.State s=Schedule.get(c);
+                  if(ids.length==0)return;
 
                   RemoteViews v=new RemoteViews(
-                      c.getPackageName(),R.layout.widget
+                      c.getPackageName(),
+                      square?R.layout.square:R.layout.widget
                   );
 
                   v.setTextViewText(R.id.title,s.title);
-                  v.setTextViewText(R.id.subtitle,s.sub);
+
+                  if(square){
+
+                      v.setTextViewText(
+                          R.id.date,Schedule.date()
+                      );
+
+                      text(v,R.id.detail,s.detail);
+                      text(v,R.id.bottom,s.bottom);
+                      text(v,R.id.extra,s.extra);
+
+                  }else{
+
+                      v.setTextViewText(R.id.subtitle,s.sub);
+                  }
 
                   v.setViewVisibility(
                       R.id.timer,s.timer?View.VISIBLE:View.GONE
@@ -613,14 +870,42 @@ jobs:
 
                   PendingIntent click=PendingIntent.getActivity(
                       c,1,open,
-                      PendingIntent.FLAG_UPDATE_CURRENT |
+                      PendingIntent.FLAG_UPDATE_CURRENT|
                       PendingIntent.FLAG_IMMUTABLE
                   );
 
                   v.setOnClickPendingIntent(R.id.root,click);
-                  m.updateAppWidget(ids,v);
+
+                  manager.updateAppWidget(ids,v);
+              }
+
+              static void refresh(Context c){
+
+                  AppWidgetManager m=AppWidgetManager.getInstance(c);
+
+                  int[] wide=m.getAppWidgetIds(
+                      new ComponentName(c,SchoolWidget.class)
+                  );
+
+                  int[] square=m.getAppWidgetIds(
+                      new ComponentName(c,SquareWidget.class)
+                  );
+
+                  if(wide.length==0&&square.length==0){
+
+                      plan(c,0,20,true);
+                      plan(c,0,21,false);
+
+                      return;
+                  }
+
+                  Schedule.State s=Schedule.get(c);
+
+                  render(c,m,wide,s,false);
+                  render(c,m,square,s,true);
 
                   Calendar mid=Calendar.getInstance();
+
                   mid.add(Calendar.DAY_OF_MONTH,1);
                   mid.set(Calendar.HOUR_OF_DAY,0);
                   mid.set(Calendar.MINUTE,0);
@@ -634,9 +919,10 @@ jobs:
 
                   plan(c,next,20,true);
 
-                  if(s.line){
-                      long minute=System.currentTimeMillis()+60000;
-                      plan(c,minute<next?minute:0,21,false);
+                  long minute=System.currentTimeMillis()+60000;
+
+                  if(s.line&&minute<next){
+                      plan(c,minute,21,false);
                   }else{
                       plan(c,0,21,false);
                   }
@@ -644,11 +930,18 @@ jobs:
           }
           EOF
 
-      - name: Virtual School Recognition
+          cat > app/src/main/java/ru/moi/uroki22/SquareWidget.java <<'EOF'
+          package ru.moi.uroki22;
+
+          public class SquareWidget extends SchoolWidget {
+          }
+          EOF
+
+      - name: Improved Virtual School OCR
         shell: bash
         run: |
-          cat > app/src/main/java/ru/moi/uroki21/VirtualSchool.java <<'EOF'
-          package ru.moi.uroki21;
+          cat > app/src/main/java/ru/moi/uroki22/VirtualSchool.java <<'EOF'
+          package ru.moi.uroki22;
 
           import android.content.*;
           import android.graphics.*;
@@ -663,10 +956,12 @@ jobs:
               static Bitmap load(Context c,Uri uri)throws Exception{
 
                   BitmapFactory.Options o=new BitmapFactory.Options();
+
                   o.inJustDecodeBounds=true;
 
                   try(InputStream in=c.getContentResolver()
                       .openInputStream(uri)){
+
                       BitmapFactory.decodeStream(in,null,o);
                   }
 
@@ -689,6 +984,7 @@ jobs:
 
                   try(InputStream in=c.getContentResolver()
                       .openInputStream(uri)){
+
                       image=BitmapFactory.decodeStream(in,null,o);
                   }
 
@@ -699,6 +995,7 @@ jobs:
               }
 
               static boolean blue(int color){
+
                   int r=Color.red(color);
                   int g=Color.green(color);
                   int b=Color.blue(color);
@@ -714,6 +1011,7 @@ jobs:
 
                   int w=image.getWidth();
                   int h=image.getHeight();
+
                   int first=-1;
                   int last=-1;
                   int gap=Math.max(2,w/180);
@@ -730,8 +1028,10 @@ jobs:
                               count++;
                       }
 
-                      if(count>=27){
+                      if(count>=26){
+
                           if(first<0)first=y;
+
                           last=y;
                       }
 
@@ -740,6 +1040,7 @@ jobs:
                           int size=last-first+1;
 
                           if(size>w*0.035&&size<w*0.18){
+
                               list.add(new int[]{first,last+1});
                           }
 
@@ -759,7 +1060,8 @@ jobs:
 
               static String read(
                   TessBaseAPI api,Bitmap image,
-                  int x,int y,int w,int h,int threshold
+                  int x,int y,int w,int h,int threshold,
+                  int desiredHeight
               ){
 
                   if(x<0||y<0||
@@ -775,8 +1077,8 @@ jobs:
                       image,x,y,w,h
                   );
 
-                  int nh=100;
-                  int nw=Math.min(3500,Math.max(40,w*nh/h));
+                  int nh=desiredHeight;
+                  int nw=Math.min(4000,Math.max(40,w*nh/h));
 
                   Bitmap scaled=Bitmap.createScaledBitmap(
                       part,nw,nh,true
@@ -813,7 +1115,9 @@ jobs:
                   );
 
                   api.setImage(clean);
+
                   String result=api.getUTF8Text();
+
                   api.clear();
 
                   clean.recycle();
@@ -863,7 +1167,8 @@ jobs:
                   if(s.contains("горизонт"))
                       return "Россия — мои горизонты";
 
-                  if(s.contains("разговор")||s.contains("важном"))
+                  if(s.contains("разговор")||
+                     s.contains("важном"))
                       return "Разговоры о важном";
 
                   if(s.contains("функциональн"))
@@ -872,19 +1177,26 @@ jobs:
                   if(s.contains("решениезадач")&&s.contains("хими"))
                       return "Решение задач по химии";
 
-                  if(s.contains("биолог"))
+                  if(s.contains("биолог")||s.contains("биол"))
                       return "Биология";
 
                   if(s.contains("хими"))
                       return "Химия";
 
-                  if(s.contains("алгеб"))
+                  if(s.contains("алгеб")||
+                     s.contains("алге6")||
+                     s.contains("алге")||
+                     s.contains("лгебр")||
+                     s.contains("началаматемат")||
+                     s.contains("началамат"))
                       return "Алгебра";
 
-                  if(s.contains("геометр"))
+                  if(s.contains("геометр")||
+                     s.contains("геомет"))
                       return "Геометрия";
 
-                  if(s.contains("вероятност")||s.contains("статистик"))
+                  if(s.contains("вероятност")||
+                     s.contains("статистик"))
                       return "Вероятность и статистика";
 
                   if(s.contains("математ"))
@@ -910,7 +1222,8 @@ jobs:
                      s.contains("обзр"))
                       return "ОБЗР";
 
-                  if(s.contains("физическ")||s.contains("физкульт"))
+                  if(s.contains("физическ")||
+                     s.contains("физкульт"))
                       return "Физкультура";
 
                   if(s.contains("физик"))
@@ -928,7 +1241,8 @@ jobs:
                   if(s.contains("информат"))
                       return "Информатика";
 
-                  if(s.contains("индивидуальн")||s.contains("проект"))
+                  if(s.contains("индивидуальн")||
+                     s.contains("проект"))
                       return "Индивидуальный проект";
 
                   if(s.contains("технолог"))
@@ -952,19 +1266,128 @@ jobs:
                   if(s.contains("изобразительн"))
                       return "ИЗО";
 
+                  if(s.contains("право"))
+                      return "Право";
+
                   return "";
               }
 
               static int number(String text){
 
+                  String s=text.trim().toUpperCase(
+                      new Locale("ru")
+                  );
+
                   Matcher m=Pattern.compile(
                       "(?<![0-9])([1-8])(?![0-9])"
-                  ).matcher(text);
+                  ).matcher(s);
 
                   if(m.find())
                       return Integer.parseInt(m.group(1));
 
+                  if(s.matches("^[ЗзZ][ .:-]*УРОК.*"))
+                      return 3;
+
                   return 0;
+              }
+
+              static int readNumber(
+                  TessBaseAPI api,Bitmap image,int[] card
+              ){
+
+                  int w=image.getWidth();
+                  int top=card[0];
+                  int bh=card[1]-top;
+
+                  String header=read(
+                      api,image,
+                      (int)(w*0.055),
+                      top+(int)(bh*0.10),
+                      (int)(w*0.26),
+                      (int)(bh*0.80),
+                      155,100
+                  );
+
+                  int n=number(header);
+
+                  if(n>0)return n;
+
+                  header=read(
+                      api,image,
+                      (int)(w*0.055),
+                      top+(int)(bh*0.08),
+                      (int)(w*0.30),
+                      (int)(bh*0.84),
+                      185,130
+                  );
+
+                  n=number(header);
+
+                  if(n>0)return n;
+
+                  header=read(
+                      api,image,
+                      (int)(w*0.05),
+                      top+(int)(bh*0.12),
+                      (int)(w*0.23),
+                      (int)(bh*0.76),
+                      120,145
+                  );
+
+                  return number(header);
+              }
+
+              static String readSubject(
+                  TessBaseAPI api,Bitmap image,int[] card
+              ){
+
+                  int w=image.getWidth();
+
+                  int bottom=card[1];
+                  int bh=bottom-card[0];
+
+                  int sy=bottom+(int)(bh*0.10);
+                  int sh=(int)(bh*0.83);
+
+                  int x=(int)(w*0.055);
+                  int width=(int)(w*0.89);
+
+                  String raw=read(
+                      api,image,x,sy,width,sh,155,100
+                  );
+
+                  String name=subject(raw);
+
+                  if(!name.isEmpty())return name;
+
+                  raw=read(
+                      api,image,x,sy,width,sh,190,115
+                  );
+
+                  name=subject(raw);
+
+                  if(!name.isEmpty())return name;
+
+                  raw=read(
+                      api,image,x,
+                      bottom+(int)(bh*0.18),
+                      width,(int)(bh*0.65),
+                      130,140
+                  );
+
+                  name=subject(raw);
+
+                  if(!name.isEmpty())return name;
+
+                  raw=read(
+                      api,image,x,
+                      bottom+(int)(bh*0.14),
+                      (int)(w*0.65),
+                      (int)(bh*0.74),
+                      165,145
+                  );
+
+                  return subject(raw);
               }
 
               static String[] scan(
@@ -972,6 +1395,7 @@ jobs:
               )throws Exception{
 
                   String[] result=new String[8];
+
                   Arrays.fill(result,"");
 
                   ArrayList<int[]> list=cards(image);
@@ -986,6 +1410,7 @@ jobs:
 
                   File base=new File(c.getFilesDir(),"recognition");
                   File folder=new File(base,"tessdata");
+
                   folder.mkdirs();
 
                   File model=new File(folder,"rus.traineddata");
@@ -1015,87 +1440,69 @@ jobs:
 
                   TessBaseAPI api=new TessBaseAPI();
 
-                  if(!api.init(base.getAbsolutePath()+"/","rus")){
-                      throw new Exception(
-                          "Ошибка запуска распознавания русского языка"
-                      );
-                  }
+                  if(!api.init(base.getAbsolutePath()+"/","rus"))
+                      throw new Exception("Ошибка русского словаря");
 
                   try{
 
-                      int w=image.getWidth();
+                      int count=list.size();
 
-                      for(int[] card:list){
+                      int[] numbers=new int[count];
 
-                          int top=card[0];
-                          int bottom=card[1];
-                          int bh=bottom-top;
+                      String[] names=new String[count];
 
-                          String header=read(
-                              api,image,
-                              (int)(w*0.055),
-                              top+(int)(bh*0.10),
-                              (int)(w*0.26),
-                              (int)(bh*0.80),
-                              155
-                          );
+                      for(int i=0;i<count;i++){
 
-                          int lesson=number(header);
+                          int[] card=list.get(i);
 
-                          if(lesson==0){
+                          numbers[i]=readNumber(api,image,card);
 
-                              header=read(
-                                  api,image,
-                                  (int)(w*0.055),
-                                  top+(int)(bh*0.08),
-                                  (int)(w*0.30),
-                                  (int)(bh*0.84),
-                                  185
-                              );
+                          names[i]=readSubject(api,image,card);
+                      }
 
-                              lesson=number(header);
+                      for(int i=1;i<count-1;i++){
+
+                          int before=numbers[i-1];
+                          int after=numbers[i+1];
+
+                          if(before>=1&&after<=8&&
+                             after==before+2&&
+                             !names[i].isEmpty()){
+
+                              if(numbers[i]==0||
+                                 numbers[i]<before||
+                                 numbers[i]>after){
+
+                                  numbers[i]=before+1;
+                              }
                           }
+                      }
 
-                          if(lesson<1||lesson>8)
+                      for(int i=0;i<count;i++){
+
+                          int n=numbers[i];
+
+                          String name=names[i];
+
+                          if(n<1||n>8||name.isEmpty())
                               continue;
 
-                          int sy=bottom+(int)(bh*0.10);
-                          int sh=(int)(bh*0.83);
-
-                          String raw=read(
-                              api,image,
-                              (int)(w*0.055),sy,
-                              (int)(w*0.89),sh,155
-                          );
-
-                          String name=subject(raw);
-
-                          if(name.isEmpty()){
-
-                              raw=read(
-                                  api,image,
-                                  (int)(w*0.055),sy,
-                                  (int)(w*0.89),sh,190
-                              );
-
-                              name=subject(raw);
-                          }
-
-                          if(name.isEmpty())
-                              continue;
-
-                          int index=lesson-1;
+                          int index=n-1;
 
                           if(result[index].isEmpty()){
+
                               result[index]=name;
+
                           }else if(!Arrays.asList(
                               result[index].split(" / ")
                           ).contains(name)){
+
                               result[index]+=" / "+name;
                           }
                       }
 
                   }finally{
+
                       api.end();
                   }
 
@@ -1104,11 +1511,11 @@ jobs:
           }
           EOF
 
-      - name: Application Interface
+      - name: Application Interface 2.2
         shell: bash
         run: |
-          cat > app/src/main/java/ru/moi/uroki21/MainActivity.java <<'EOF'
-          package ru.moi.uroki21;
+          cat > app/src/main/java/ru/moi/uroki22/MainActivity.java <<'EOF'
+          package ru.moi.uroki22;
 
           import android.app.*;
           import android.content.*;
@@ -1136,9 +1543,11 @@ jobs:
               LinearLayout bells;
 
               TextView dayTitle;
+              TextView liveDate;
               TextView liveTitle;
               TextView liveSub;
               TextView liveTimer;
+
               ProgressBar liveLine;
 
               SharedPreferences prefs;
@@ -1157,19 +1566,24 @@ jobs:
               int card=Color.parseColor("#202026");
 
               int dp(int value){
+
                   return Math.round(
                       value*getResources().getDisplayMetrics().density
                   );
               }
 
               GradientDrawable background(int color,int radius){
+
                   GradientDrawable g=new GradientDrawable();
+
                   g.setColor(color);
                   g.setCornerRadius(dp(radius));
+
                   return g;
               }
 
               LinearLayout box(boolean horizontal){
+
                   LinearLayout l=new LinearLayout(this);
 
                   l.setOrientation(
@@ -1184,17 +1598,21 @@ jobs:
               }
 
               TextView text(String s,int size,int color){
+
                   TextView t=new TextView(this);
+
                   t.setText(s);
                   t.setTextSize(size);
                   t.setTextColor(color);
                   t.setPadding(0,dp(4),0,dp(4));
+
                   return t;
               }
 
               Button button(String s){
 
                   Button b=new Button(this);
+
                   b.setText(s);
                   b.setTextColor(white);
                   b.setTextSize(14);
@@ -1205,6 +1623,7 @@ jobs:
                   b.setMinimumHeight(dp(46));
                   b.setPadding(dp(5),dp(8),dp(5),dp(8));
                   b.setBackground(background(card,13));
+
                   return b;
               }
 
@@ -1230,6 +1649,7 @@ jobs:
                       new LinearLayout.LayoutParams(-1,-2);
 
                   p.setMargins(0,dp(margin),0,0);
+
                   parent.addView(v,p);
               }
 
@@ -1241,10 +1661,12 @@ jobs:
                       new LinearLayout.LayoutParams(0,-2,weight);
 
                   p.setMargins(dp(2),0,dp(2),0);
+
                   parent.addView(view,p);
               }
 
               void toast(String s){
+
                   Toast.makeText(this,s,Toast.LENGTH_LONG).show();
               }
 
@@ -1253,10 +1675,13 @@ jobs:
                   super.onCreate(state);
 
                   prefs=Schedule.prefs(this);
+
                   selected=Schedule.today();
 
                   if(state!=null){
+
                       selected=state.getInt("day",selected);
+
                       photoDay=state.getInt("photoDay",selected);
                   }
 
@@ -1264,40 +1689,58 @@ jobs:
                   getWindow().setNavigationBarColor(dark);
 
                   ScrollView scroll=new ScrollView(this);
+
                   scroll.setBackgroundColor(dark);
                   scroll.setFillViewport(true);
 
                   LinearLayout main=box(false);
+
                   main.setGravity(Gravity.TOP);
+
                   main.setPadding(dp(16),dp(18),dp(16),dp(35));
 
                   scroll.addView(main);
+
                   setContentView(scroll);
 
                   TextView title=text("Мои уроки",29,white);
+
                   title.setTypeface(null,Typeface.BOLD);
+
                   add(main,title,0);
 
-                  add(main,text("Расписание и звонки · 2.1",14,grey),0);
+                  add(main,text(
+                      "Расписание и звонки · 2.2",14,grey
+                  ),0);
 
                   LinearLayout preview=box(false);
+
                   preview.setPadding(dp(16),dp(12),dp(16),dp(15));
+
                   preview.setBackground(background(card,20));
+
+                  liveDate=text("",13,grey);
+
+                  add(preview,liveDate,0);
 
                   LinearLayout headline=box(true);
 
                   liveTitle=text("",18,white);
+
                   liveTitle.setTypeface(null,Typeface.BOLD);
 
                   liveTimer=text("",19,green);
+
                   liveTimer.setTypeface(null,Typeface.BOLD);
 
                   weighted(headline,liveTitle,1);
+
                   headline.addView(liveTimer);
 
                   add(preview,headline,0);
 
                   liveSub=text("",14,grey);
+
                   add(preview,liveSub,0);
 
                   liveLine=new ProgressBar(
@@ -1314,6 +1757,7 @@ jobs:
                       new LinearLayout.LayoutParams(-1,dp(5));
 
                   lp.topMargin=dp(8);
+
                   preview.addView(liveLine,lp);
 
                   add(main,preview,16);
@@ -1327,6 +1771,7 @@ jobs:
                       final int index=d;
 
                       days[d]=button(Schedule.SHORT[d]);
+
                       days[d].setTextSize(13);
 
                       days[d].setOnClickListener(v->showDay(index));
@@ -1335,29 +1780,25 @@ jobs:
 
                       for(int i=0;i<8;i++){
 
+                          String l="l"+d+"_"+i;
+                          String r="r"+d+"_"+i;
+
                           subjects[d][i]=field(
-                              prefs.getString("l"+d+"_"+i,""),
-                              "Предмет"
+                              prefs.getString(l,""),"Предмет"
                           );
 
                           rooms[d][i]=field(
-                              prefs.getString("r"+d+"_"+i,""),
-                              "Каб."
+                              prefs.getString(r,""),"Каб."
                           );
 
                           if(state!=null){
+
                               subjects[d][i].setText(
-                                  state.getString(
-                                      "l"+d+"_"+i,
-                                      subjects[d][i].getText().toString()
-                                  )
+                                  state.getString(l,prefs.getString(l,""))
                               );
 
                               rooms[d][i].setText(
-                                  state.getString(
-                                      "r"+d+"_"+i,
-                                      rooms[d][i].getText().toString()
-                                  )
+                                  state.getString(r,prefs.getString(r,""))
                               );
                           }
                       }
@@ -1366,12 +1807,18 @@ jobs:
                   add(main,week,8);
 
                   dayTitle=text("",21,white);
+
                   dayTitle.setTypeface(null,Typeface.BOLD);
+
                   add(main,dayTitle,18);
 
-                  Button photo=button("Импорт из Виртуальной школы");
+                  Button photo=button(
+                      "Импорт из Виртуальной школы"
+                  );
+
                   photo.setBackground(background(0xFF17452F,14));
                   photo.setTextColor(green);
+
                   photo.setOnClickListener(v->openPhoto());
 
                   add(main,photo,8);
@@ -1383,6 +1830,7 @@ jobs:
                   ),5);
 
                   lessons=box(false);
+
                   add(main,lessons,8);
 
                   showDay(selected);
@@ -1399,6 +1847,7 @@ jobs:
                           .setPositiveButton("Очистить",(dialog,which)->{
 
                               for(int i=0;i<8;i++){
+
                                   subjects[selected][i].setText("");
                                   rooms[selected][i].setText("");
                               }
@@ -1411,6 +1860,7 @@ jobs:
                   Button settings=button("Настройка звонков");
 
                   bells=box(false);
+
                   bells.setVisibility(View.GONE);
 
                   settings.setOnClickListener(v->
@@ -1433,6 +1883,7 @@ jobs:
                       LinearLayout row=box(true);
 
                       TextView n=text((i+1)+".",15,green);
+
                       n.setWidth(dp(26));
 
                       row.addView(n);
@@ -1458,6 +1909,7 @@ jobs:
                       );
 
                       if(state!=null){
+
                           starts[i].setText(
                               state.getString(
                                   "s"+i,starts[i].getText().toString()
@@ -1480,7 +1932,9 @@ jobs:
                   Button reset=button("Вернуть стандартные звонки");
 
                   reset.setOnClickListener(v->{
+
                       for(int i=0;i<8;i++){
+
                           starts[i].setText(Schedule.START[i]);
                           ends[i].setText(Schedule.END[i]);
                       }
@@ -1499,13 +1953,16 @@ jobs:
 
                   add(main,save,18);
 
-                  Button exact=button("Разрешить точные обновления виджета");
+                  Button exact=button(
+                      "Разрешить точные обновления виджета"
+                  );
 
                   exact.setOnClickListener(v->{
 
                       if(Build.VERSION.SDK_INT>=31){
 
                           try{
+
                               Intent i=new Intent(
                                   Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                                   Uri.parse("package:"+getPackageName())
@@ -1514,10 +1971,12 @@ jobs:
                               startActivity(i);
 
                           }catch(Exception e){
+
                               toast("Открой настройки приложения");
                           }
 
                       }else{
+
                           toast("Дополнительное разрешение не требуется");
                       }
                   });
@@ -1525,8 +1984,15 @@ jobs:
                   add(main,exact,12);
 
                   add(main,text(
-                      "Для добавления виджета удерживай свободное место "+
-                      "на рабочем столе → Виджеты → Мои уроки 2.1.",
+                      "Доступно два виджета: 4×1 и 2×2. "+
+                      "Удерживай свободное место на рабочем столе "+
+                      "→ Виджеты → Мои уроки 2.2.",
+                      13,grey
+                  ),8);
+
+                  add(main,text(
+                      "Если расписание субботы или воскресенья "+
+                      "пустое, виджет покажет «Выходной».",
                       13,grey
                   ),8);
               }
@@ -1534,6 +2000,7 @@ jobs:
               void showDay(int d){
 
                   selected=d;
+
                   dayTitle.setText(Schedule.DAYS[d]);
 
                   for(int j=0;j<7;j++){
@@ -1556,6 +2023,7 @@ jobs:
                       TextView number=text((i+1)+".",16,green);
 
                       number.setWidth(dp(26));
+
                       number.setTypeface(null,Typeface.BOLD);
 
                       row.addView(number);
@@ -1579,6 +2047,7 @@ jobs:
               void save(){
 
                   SharedPreferences.Editor edit=prefs.edit();
+
                   int previous=-1;
 
                   for(int i=0;i<8;i++){
@@ -1593,9 +2062,7 @@ jobs:
 
                           bells.setVisibility(View.VISIBLE);
 
-                          toast(
-                              "Проверь время "+(i+1)+" урока"
-                          );
+                          toast("Проверь время "+(i+1)+" урока");
 
                           return;
                       }
@@ -1625,6 +2092,7 @@ jobs:
                   edit.apply();
 
                   SchoolWidget.refresh(this);
+
                   updatePreview();
 
                   toast("Расписание сохранено");
@@ -1637,11 +2105,15 @@ jobs:
                   Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
 
                   i.addCategory(Intent.CATEGORY_OPENABLE);
+
                   i.setType("image/*");
 
                   try{
+
                       startActivityForResult(i,PHOTO);
+
                   }catch(Exception e){
+
                       toast("Не удалось открыть галерею");
                   }
               }
@@ -1658,13 +2130,19 @@ jobs:
                      data.getData()==null)return;
 
                   Uri uri=data.getData();
+
                   int d=photoDay;
 
                   ProgressDialog progress=new ProgressDialog(this);
 
                   progress.setTitle("Виртуальная школа");
-                  progress.setMessage("Распознаю названия предметов…");
+
+                  progress.setMessage(
+                      "Распознаю предметы и проверяю номера уроков…"
+                  );
+
                   progress.setCancelable(false);
+
                   progress.show();
 
                   new Thread(()->{
@@ -1686,6 +2164,7 @@ jobs:
                               if(isFinishing()||isDestroyed())return;
 
                               progress.dismiss();
+
                               review(values,d);
                           });
 
@@ -1712,6 +2191,7 @@ jobs:
                           if(image!=null&&!image.isRecycled())
                               image.recycle();
                       }
+
                   }).start();
               }
 
@@ -1737,9 +2217,10 @@ jobs:
 
                   add(panel,text(
                       count==0?
-                      "Предметы не распознаны. Попробуй другой скриншот "+
-                      "или введи названия вручную.":
-                      "Проверь предметы перед заполнением.",
+                      "Предметы не распознаны. Попробуй другой "+
+                      "скриншот или введи названия вручную.":
+                      "Проверь предметы перед заполнением. "+
+                      "Пустые поля не заменят старые предметы.",
                       14,grey
                   ),5);
 
@@ -1756,6 +2237,7 @@ jobs:
                       );
 
                       fields[i].setSingleLine(false);
+
                       fields[i].setMaxLines(3);
 
                       add(panel,fields[i],3);
@@ -1777,16 +2259,20 @@ jobs:
                           }
 
                           showDay(d);
+
                           toast("Проверь расписание и нажми Сохранить");
-                      })
-                      .show();
+
+                      }).show();
               }
 
               void updatePreview(){
 
                   Schedule.State s=Schedule.get(this);
 
+                  liveDate.setText(Schedule.date());
+
                   liveTitle.setText(s.title);
+
                   liveSub.setText(s.sub);
 
                   liveTimer.setText(
@@ -1805,21 +2291,30 @@ jobs:
               }
 
               Runnable tick=new Runnable(){
+
                   public void run(){
+
                       updatePreview();
+
                       handler.postDelayed(this,1000);
                   }
               };
 
               protected void onResume(){
+
                   super.onResume();
+
                   handler.removeCallbacks(tick);
+
                   handler.post(tick);
+
                   SchoolWidget.refresh(this);
               }
 
               protected void onPause(){
+
                   handler.removeCallbacks(tick);
+
                   super.onPause();
               }
 
@@ -1828,6 +2323,7 @@ jobs:
                   super.onSaveInstanceState(out);
 
                   out.putInt("day",selected);
+
                   out.putInt("photoDay",photoDay);
 
                   for(int d=0;d<7;d++){
@@ -1873,14 +2369,14 @@ jobs:
         shell: bash
         run: |
           gradle --no-daemon assembleDebug --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk Moi-Uroki-2.1.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Moi-Uroki-2.2.apk
 
       - name: Download APK
         uses: actions/upload-artifact@v4
         with:
-          name: Moi-Uroki-2.1
-          path: Moi-Uroki-2.1.apk
+          name: Moi-Uroki-2.2
+          path: Moi-Uroki-2.2.apk
           if-no-files-found: error
           retention-days: 30
 
-# MOI UROKI 2.1 COMPLETE
+# MOI UROKI 2.2 COMPLETE
