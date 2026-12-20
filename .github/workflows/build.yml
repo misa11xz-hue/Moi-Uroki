@@ -1,4 +1,4 @@
-name: Moi Uroki 2.0
+name: Moi Uroki 2.1
 
 on:
   push:
@@ -23,11 +23,8 @@ jobs:
       - name: Android SDK
         shell: bash
         run: |
-          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
-          fi
-          if [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
 
       - name: Setup Gradle
@@ -35,13 +32,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Create project
+      - name: Create Android Project
         shell: bash
         run: |
-          mkdir -p app/src/main/java/ru/moi/uroki2
-          mkdir -p app/src/main/res/layout
-          mkdir -p app/src/main/res/xml
-          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/java/ru/moi/uroki21
+          mkdir -p app/src/main/res/{layout,drawable,xml,values}
           mkdir -p app/src/main/assets
 
           cat > settings.gradle <<'EOF'
@@ -58,7 +53,7 @@ jobs:
                   mavenCentral()
               }
           }
-          rootProject.name = "MoiUroki2"
+          rootProject.name = "MoiUroki"
           include ':app'
           EOF
 
@@ -80,15 +75,15 @@ jobs:
           }
 
           android {
-              namespace 'ru.moi.uroki2'
+              namespace 'ru.moi.uroki21'
               compileSdk 35
 
               defaultConfig {
-                  applicationId "ru.moi.uroki2"
+                  applicationId "ru.moi.uroki21"
                   minSdk 26
                   targetSdk 34
-                  versionCode 20
-                  versionName "2.0"
+                  versionCode 21
+                  versionName "2.1"
               }
 
               compileOptions {
@@ -115,10 +110,12 @@ jobs:
               <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
               <application
-                  android:label="Мои уроки 2.0"
-                  android:icon="@drawable/icon"
+                  android:label="Мои уроки 2.1"
+                  android:icon="@drawable/app_icon"
+                  android:theme="@android:style/Theme.Material.NoActionBar"
                   android:allowBackup="false"
-                  android:theme="@android:style/Theme.Material.NoActionBar">
+                  android:supportsRtl="true"
+                  android:largeHeap="true">
 
                   <activity
                       android:name=".MainActivity"
@@ -134,7 +131,8 @@ jobs:
 
                   <receiver
                       android:name=".SchoolWidget"
-                      android:exported="false">
+                      android:exported="false"
+                      android:label="Мои уроки 2.1">
 
                       <intent-filter>
                           <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -155,159 +153,40 @@ jobs:
           </manifest>
           EOF
 
-          cat > app/src/main/res/drawable/icon.xml <<'EOF'
+          cat > app/src/main/res/drawable/app_icon.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp"
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-              <path
-                  android:fillColor="#18181B"
+
+              <path android:fillColor="#18181B"
                   android:pathData="M0,0H108V108H0Z"/>
-              <path
-                  android:fillColor="#4ADE80"
-                  android:pathData="M22,27L50,34L50,78L22,71ZM58,34L86,27L86,71L58,78Z"/>
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M52,34H56V79H52Z"/>
+
+              <path android:fillColor="#4ADE80"
+                  android:pathData="M22,28H86V83H22Z"/>
+
+              <path android:fillColor="#18181B"
+                  android:pathData="M28,39H80V77H28Z"/>
+
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M35,48H73V53H35ZM35,60H63V65H35Z"/>
+
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M34,20H40V34H34ZM68,20H74V34H68Z"/>
           </vector>
           EOF
 
-          cat > app/src/main/res/drawable/widget_bg.xml <<'EOF'
-          <shape xmlns:android="http://schemas.android.com/apk/res/android"
-              android:shape="rectangle">
-              <solid android:color="#18181B"/>
-              <corners android:radius="20dp"/>
-          </shape>
-          EOF
-
-          cat > app/src/main/res/drawable/progress_line.xml <<'EOF'
-          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-
-              <item android:id="@android:id/background">
-                  <shape android:shape="rectangle">
-                      <corners android:radius="4dp"/>
-                      <solid android:color="#3F3F46"/>
-                  </shape>
-              </item>
-
-              <item android:id="@android:id/progress">
-                  <scale
-                      android:scaleWidth="100%"
-                      android:scaleGravity="left">
-                      <shape android:shape="rectangle">
-                          <corners android:radius="4dp"/>
-                          <solid android:color="#4ADE80"/>
-                      </shape>
-                  </scale>
-              </item>
-
-          </layer-list>
-          EOF
-
-          cat > app/src/main/res/xml/widget_info.xml <<'EOF'
-          <appwidget-provider
-              xmlns:android="http://schemas.android.com/apk/res/android"
-              android:minWidth="250dp"
-              android:minHeight="58dp"
-              android:minResizeWidth="180dp"
-              android:minResizeHeight="54dp"
-              android:targetCellWidth="4"
-              android:targetCellHeight="1"
-              android:updatePeriodMillis="1800000"
-              android:initialLayout="@layout/widget"
-              android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen"/>
-          EOF
-
-          cat > app/src/main/res/layout/widget.xml <<'EOF'
-          <LinearLayout
-              xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/box"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="@drawable/widget_bg"
-              android:orientation="vertical"
-              android:gravity="center_vertical"
-              android:paddingLeft="14dp"
-              android:paddingRight="14dp"
-              android:paddingTop="5dp"
-              android:paddingBottom="5dp">
-
-              <LinearLayout
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:orientation="horizontal"
-                  android:gravity="center_vertical">
-
-                  <TextView
-                      android:id="@+id/title"
-                      android:layout_width="0dp"
-                      android:layout_height="wrap_content"
-                      android:layout_weight="1"
-                      android:text="Мои уроки"
-                      android:textColor="#FFFFFF"
-                      android:textSize="16sp"
-                      android:textStyle="bold"
-                      android:includeFontPadding="false"
-                      android:maxLines="1"
-                      android:ellipsize="end"/>
-
-                  <Chronometer
-                      android:id="@+id/timer"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginLeft="7dp"
-                      android:countDown="true"
-                      android:textColor="#FFFFFF"
-                      android:textSize="17sp"
-                      android:includeFontPadding="false"
-                      android:textStyle="bold"/>
-
-              </LinearLayout>
-
-              <ProgressBar
-                  android:id="@+id/line"
-                  style="?android:attr/progressBarStyleHorizontal"
-                  android:layout_width="match_parent"
-                  android:layout_height="5dp"
-                  android:layout_marginTop="5dp"
-                  android:layout_marginBottom="5dp"
-                  android:indeterminate="false"
-                  android:max="1000"
-                  android:progress="0"
-                  android:progressDrawable="@drawable/progress_line"
-                  android:progressTint="@null"
-                  android:progressBackgroundTint="@null"/>
-
-              <TextView
-                  android:id="@+id/subtitle"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:text="Нажми для настройки"
-                  android:textSize="12sp"
-                  android:includeFontPadding="false"
-                  android:maxLines="1"
-                  android:ellipsize="end"
-                  android:textColor="#D4D4D8"/>
-
-          </LinearLayout>
-          EOF
-
-      - name: Schedule engine
+      - name: Schedule Engine
         shell: bash
         run: |
-          cat > app/src/main/java/ru/moi/uroki2/Schedule.java <<'EOF'
-          package ru.moi.uroki2;
+          cat > app/src/main/java/ru/moi/uroki21/Schedule.java <<'EOF'
+          package ru.moi.uroki21;
 
           import android.content.*;
-          import java.time.*;
-          import java.time.format.*;
           import java.util.*;
 
           public class Schedule {
-
-              static final int COUNT=8;
 
               static final String[] DAYS={
                   "Понедельник","Вторник","Среда",
@@ -328,1357 +207,1660 @@ jobs:
                   "12:25","13:15","14:05","14:55"
               };
 
-              static SharedPreferences prefs(Context c) {
-                  return c.getSharedPreferences("school2",0);
+              static SharedPreferences prefs(Context c){
+                  return c.getSharedPreferences("school21",0);
               }
 
-              static String lessonKey(int d,int i) {
-                  return "lesson_"+d+"_"+i;
+              static int today(){
+                  return (Calendar.getInstance()
+                      .get(Calendar.DAY_OF_WEEK)+5)%7;
               }
 
-              static String roomKey(int d,int i) {
-                  return "room_"+d+"_"+i;
-              }
-
-              static class Lesson {
-                  String name,room;
-                  int number;
-                  ZonedDateTime start,end;
-
-                  String full() {
-                      return name+(room.isEmpty()?"":" · "+room);
+              static int minutes(String s){
+                  try{
+                      if(!s.matches("[0-9]{1,2}:[0-9]{2}"))return -1;
+                      String[] a=s.split(":");
+                      int h=Integer.parseInt(a[0]);
+                      int m=Integer.parseInt(a[1]);
+                      if(h>23||m>59)return -1;
+                      return h*60+m;
+                  }catch(Exception e){
+                      return -1;
                   }
               }
 
-              static class State {
-                  String title="Мои уроки";
-                  String subtitle="Добавь своё расписание";
+              static long time(Calendar date,String s){
+                  Calendar c=(Calendar)date.clone();
+                  int m=minutes(s);
+                  c.set(Calendar.HOUR_OF_DAY,m/60);
+                  c.set(Calendar.MINUTE,m%60);
+                  c.set(Calendar.SECOND,0);
+                  c.set(Calendar.MILLISECOND,0);
+                  return c.getTimeInMillis();
+              }
+
+              static class State{
+                  String title="Сейчас нет уроков";
+                  String sub="Расписание не заполнено";
                   long start=0;
                   long target=0;
-                  boolean progress=false;
+                  boolean timer=false;
+                  boolean line=false;
 
-                  int value() {
-                      if(!progress||target<=start)return 0;
-                      double elapsed=System.currentTimeMillis()-start;
-                      double total=target-start;
-                      return (int)Math.max(0,
-                          Math.min(1000,elapsed*1000.0/total));
+                  int progress(){
+                      if(!line||target<=start)return 0;
+                      long v=(System.currentTimeMillis()-start)
+                          *1000/(target-start);
+                      return (int)Math.max(0,Math.min(1000,v));
                   }
               }
 
-              static String time(ZonedDateTime t) {
-                  return t.format(
-                      DateTimeFormatter.ofPattern("HH:mm"));
-              }
+              static State get(Context context){
+                  SharedPreferences p=prefs(context);
+                  State state=new State();
+                  long now=System.currentTimeMillis();
+                  Calendar date=Calendar.getInstance();
+                  long previous=0;
 
-              static State get(Context c) {
-                  SharedPreferences p=prefs(c);
-                  ZonedDateTime now=ZonedDateTime.now();
-                  LocalDate today=now.toLocalDate();
+                  for(int offset=0;offset<=7;offset++){
 
-                  ArrayList<Lesson> future=new ArrayList<>();
-                  Lesson previous=null;
+                      int d=(date.get(Calendar.DAY_OF_WEEK)+5)%7;
 
-                  for(int offset=0;offset<=7;offset++) {
-                      LocalDate date=today.plusDays(offset);
-                      int day=date.getDayOfWeek().getValue()-1;
-
-                      for(int i=0;i<COUNT;i++) {
-                          String name=p.getString(
-                              lessonKey(day,i),"").trim();
+                      for(int i=0;i<8;i++){
+                          String name=p.getString("l"+d+"_"+i,"").trim();
+                          String room=p.getString("r"+d+"_"+i,"").trim();
 
                           if(name.isEmpty())continue;
 
-                          Lesson l=new Lesson();
-                          l.name=name;
-                          l.room=p.getString(
-                              roomKey(day,i),"").trim();
-                          l.number=i+1;
+                          String a=p.getString("s"+i,START[i]);
+                          String b=p.getString("e"+i,END[i]);
 
-                          l.start=date.atTime(LocalTime.parse(
-                              p.getString("s"+i,START[i])
-                          )).atZone(now.getZone());
+                          long start=time(date,a);
+                          long end=time(date,b);
 
-                          l.end=date.atTime(LocalTime.parse(
-                              p.getString("e"+i,END[i])
-                          )).atZone(now.getZone());
+                          if(offset==0&&now>=end){
+                              previous=end;
+                              continue;
+                          }
 
-                          if(!l.end.isAfter(now)) {
-                              if(offset==0)previous=l;
-                          } else {
-                              future.add(l);
+                          if(offset==0&&now>=start&&now<end){
+
+                              state.title=name;
+                              state.sub="До "+b;
+
+                              if(!room.isEmpty())
+                                  state.sub+=" · Каб. "+room;
+
+                              for(int j=i+1;j<8;j++){
+                                  String next=p.getString(
+                                      "l"+d+"_"+j,""
+                                  ).trim();
+
+                                  if(!next.isEmpty()){
+                                      state.sub+=" · Далее: "+next;
+                                      break;
+                                  }
+                              }
+
+                              state.start=start;
+                              state.target=end;
+                              state.timer=true;
+                              state.line=true;
+                              return state;
+                          }
+
+                          if(now<start){
+
+                              state.target=start;
+
+                              if(offset==0){
+
+                                  state.timer=true;
+
+                                  if(previous>0){
+                                      state.title="Перемена";
+                                      state.start=previous;
+                                      state.line=true;
+                                  }else{
+                                      state.title="До начала уроков";
+                                  }
+
+                                  state.sub=name+" · "+a;
+
+                                  if(!room.isEmpty())
+                                      state.sub+=" · Каб. "+room;
+
+                              }else{
+
+                                  state.title="Сейчас нет уроков";
+
+                                  String label=offset==1
+                                      ?"Завтра":DAYS[d];
+
+                                  state.sub=label+": "+name+" · "+a;
+                              }
+
+                              return state;
                           }
                       }
+
+                      date.add(Calendar.DAY_OF_MONTH,1);
                   }
 
-                  State s=new State();
-                  if(future.isEmpty())return s;
+                  return state;
+              }
 
-                  Lesson l=future.get(0);
-                  boolean same=l.start.toLocalDate().equals(today);
+              static String remaining(long target){
+                  long t=Math.max(
+                      0,(target-System.currentTimeMillis()+999)/1000
+                  );
 
-                  if(!now.isBefore(l.start)) {
-                      s.title=l.full();
-                      s.start=l.start.toInstant().toEpochMilli();
-                      s.target=l.end.toInstant().toEpochMilli();
-                      s.progress=true;
+                  if(t>=3600)
+                      return String.format(
+                          Locale.ROOT,"%d:%02d:%02d",
+                          t/3600,(t/60)%60,t%60
+                      );
 
-                      if(future.size()>1&&
-                          future.get(1).start.toLocalDate().equals(today)) {
-                          Lesson n=future.get(1);
-                          s.subtitle="До "+time(l.end)+
-                              " · Далее: "+n.name;
-                      } else {
-                          s.subtitle="До "+time(l.end)+
-                              " · Последний урок";
-                      }
-
-                  } else if(same&&previous!=null) {
-                      s.title="Перемена";
-                      s.start=previous.end.toInstant().toEpochMilli();
-                      s.target=l.start.toInstant().toEpochMilli();
-                      s.progress=true;
-                      s.subtitle="До "+time(l.start)+
-                          " · "+l.full();
-
-                  } else if(same) {
-                      s.title="До первого урока";
-                      s.subtitle=l.full()+" · "+time(l.start);
-                      s.target=l.start.toInstant().toEpochMilli();
-
-                  } else {
-                      s.title="Сейчас нет уроков";
-
-                      boolean tomorrow=l.start.toLocalDate()
-                          .equals(today.plusDays(1));
-
-                      String day=tomorrow?"Завтра":
-                          DAYS[l.start.getDayOfWeek().getValue()-1];
-
-                      s.subtitle=day+": "+l.name+
-                          " · "+time(l.start);
-                  }
-
-                  return s;
+                  return String.format(
+                      Locale.ROOT,"%02d:%02d",t/60,t%60
+                  );
               }
           }
           EOF
 
-      - name: Compact widget
+      - name: Compact Widget
         shell: bash
         run: |
-          cat > app/src/main/java/ru/moi/uroki2/SchoolWidget.java <<'EOF'
-          package ru.moi.uroki2;
+          cat > app/src/main/res/xml/widget_info.xml <<'EOF'
+          <appwidget-provider
+              xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="58dp"
+              android:minResizeWidth="180dp"
+              android:minResizeHeight="54dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="1"
+              android:resizeMode="horizontal|vertical"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/widget"
+              android:widgetCategory="home_screen"/>
+          EOF
+
+          cat > app/src/main/res/drawable/widget_bg.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#18181B"/>
+              <corners android:radius="20dp"/>
+          </shape>
+          EOF
+
+          cat > app/src/main/res/drawable/progress_line.xml <<'EOF'
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <item android:id="@android:id/background">
+                  <shape>
+                      <solid android:color="#414148"/>
+                      <corners android:radius="4dp"/>
+                  </shape>
+              </item>
+
+              <item android:id="@android:id/progress">
+                  <clip
+                      android:clipOrientation="horizontal"
+                      android:gravity="left">
+                      <shape>
+                          <solid android:color="#4ADE80"/>
+                          <corners android:radius="4dp"/>
+                      </shape>
+                  </clip>
+              </item>
+
+          </layer-list>
+          EOF
+
+          cat > app/src/main/res/layout/widget.xml <<'EOF'
+          <LinearLayout
+              xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:gravity="center_vertical"
+              android:paddingLeft="15dp"
+              android:paddingRight="15dp"
+              android:paddingTop="7dp"
+              android:paddingBottom="7dp"
+              android:background="@drawable/widget_bg">
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical">
+
+                  <TextView
+                      android:id="@+id/title"
+                      android:layout_width="0dp"
+                      android:layout_weight="1"
+                      android:layout_height="wrap_content"
+                      android:text="Мои уроки"
+                      android:textColor="#FFFFFF"
+                      android:textSize="16sp"
+                      android:textStyle="bold"
+                      android:maxLines="1"
+                      android:ellipsize="end"/>
+
+                  <Chronometer
+                      android:id="@+id/timer"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:textColor="#4ADE80"
+                      android:textSize="18sp"
+                      android:textStyle="bold"
+                      android:layout_marginLeft="8dp"
+                      android:countDown="true"/>
+
+              </LinearLayout>
+
+              <TextView
+                  android:id="@+id/subtitle"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Расписание"
+                  android:textColor="#C4C4CC"
+                  android:textSize="12sp"
+                  android:maxLines="1"
+                  android:ellipsize="end"
+                  android:layout_marginTop="2dp"/>
+
+              <ProgressBar
+                  android:id="@+id/line"
+                  style="?android:attr/progressBarStyleHorizontal"
+                  android:layout_width="match_parent"
+                  android:layout_height="5dp"
+                  android:layout_marginTop="7dp"
+                  android:max="1000"
+                  android:indeterminate="false"
+                  android:progressDrawable="@drawable/progress_line"/>
+
+          </LinearLayout>
+          EOF
+
+          cat > app/src/main/java/ru/moi/uroki21/SchoolWidget.java <<'EOF'
+          package ru.moi.uroki21;
 
           import android.app.*;
           import android.appwidget.*;
           import android.content.*;
           import android.os.*;
-          import android.view.View;
-          import android.widget.RemoteViews;
-          import java.time.*;
+          import android.view.*;
+          import android.widget.*;
+          import java.util.*;
 
           public class SchoolWidget extends AppWidgetProvider {
 
-              static final String REFRESH="ru.moi.uroki2.REFRESH";
-
-              static PendingIntent alarmIntent(Context c,int id) {
-                  Intent i=new Intent(c,SchoolWidget.class);
-                  i.setAction(REFRESH);
-
-                  return PendingIntent.getBroadcast(c,id,i,
-                      PendingIntent.FLAG_UPDATE_CURRENT|
-                      PendingIntent.FLAG_IMMUTABLE);
-              }
-
-              @Override
-              public void onUpdate(Context c,
-                  AppWidgetManager manager,int[] ids) {
+              public void onUpdate(
+                  Context c,AppWidgetManager m,int[] ids
+              ){
                   refresh(c);
               }
 
-              @Override
-              public void onReceive(Context c,Intent i) {
+              public void onReceive(Context c,Intent i){
                   super.onReceive(c,i);
-                  String a=i.getAction();
 
-                  if(REFRESH.equals(a)||
-                      Intent.ACTION_BOOT_COMPLETED.equals(a)||
-                      Intent.ACTION_TIME_CHANGED.equals(a)||
-                      Intent.ACTION_TIMEZONE_CHANGED.equals(a)||
-                      Intent.ACTION_DATE_CHANGED.equals(a)||
-                      "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(a)) {
+                  if(!AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                      .equals(i.getAction())){
                       refresh(c);
                   }
               }
 
-              static boolean exact(AlarmManager alarm) {
-                  return Build.VERSION.SDK_INT<31||
-                      alarm.canScheduleExactAlarms();
+              static PendingIntent alarm(Context c,int id){
+                  Intent i=new Intent(c,SchoolWidget.class);
+                  i.setAction("ru.moi.uroki21.REFRESH");
+
+                  return PendingIntent.getBroadcast(
+                      c,id,i,
+                      PendingIntent.FLAG_UPDATE_CURRENT |
+                      PendingIntent.FLAG_IMMUTABLE
+                  );
               }
 
-              static void refresh(Context c) {
-                  AppWidgetManager manager=
-                      AppWidgetManager.getInstance(c);
+              static void plan(
+                  Context c,long when,int id,boolean important
+              ){
+                  AlarmManager a=(AlarmManager)c.getSystemService(
+                      Context.ALARM_SERVICE
+                  );
 
-                  int[] ids=manager.getAppWidgetIds(
-                      new ComponentName(c,SchoolWidget.class));
+                  PendingIntent p=alarm(c,id);
+                  a.cancel(p);
 
-                  if(ids.length==0)return;
+                  if(when<=0)return;
+
+                  try{
+                      if(Build.VERSION.SDK_INT<31||
+                         a.canScheduleExactAlarms()){
+
+                          if(important){
+                              a.setExactAndAllowWhileIdle(
+                                  AlarmManager.RTC_WAKEUP,when,p
+                              );
+                          }else{
+                              a.setExact(
+                                  AlarmManager.RTC,when,p
+                              );
+                          }
+
+                      }else{
+                          a.setAndAllowWhileIdle(
+                              AlarmManager.RTC_WAKEUP,when,p
+                          );
+                      }
+                  }catch(SecurityException e){
+                      a.set(AlarmManager.RTC,when,p);
+                  }
+              }
+
+              static void refresh(Context c){
+
+                  AppWidgetManager m=AppWidgetManager.getInstance(c);
+
+                  ComponentName component=new ComponentName(
+                      c,SchoolWidget.class
+                  );
+
+                  int[] ids=m.getAppWidgetIds(component);
+
+                  if(ids.length==0){
+                      plan(c,0,20,true);
+                      plan(c,0,21,false);
+                      return;
+                  }
 
                   Schedule.State s=Schedule.get(c);
 
                   RemoteViews v=new RemoteViews(
-                      c.getPackageName(),R.layout.widget);
+                      c.getPackageName(),R.layout.widget
+                  );
 
                   v.setTextViewText(R.id.title,s.title);
-                  v.setTextViewText(R.id.subtitle,s.subtitle);
+                  v.setTextViewText(R.id.subtitle,s.sub);
 
-                  v.setViewVisibility(R.id.line,
-                      s.progress?View.VISIBLE:View.GONE);
+                  v.setViewVisibility(
+                      R.id.timer,s.timer?View.VISIBLE:View.GONE
+                  );
 
-                  v.setProgressBar(R.id.line,1000,s.value(),false);
+                  v.setViewVisibility(
+                      R.id.line,s.line?View.VISIBLE:View.GONE
+                  );
 
-                  if(s.target>0) {
-                      long remaining=Math.max(0,
-                          s.target-System.currentTimeMillis());
+                  long remaining=Math.max(
+                      0,s.target-System.currentTimeMillis()
+                  );
 
-                      v.setViewVisibility(R.id.timer,View.VISIBLE);
-                      v.setChronometerCountDown(R.id.timer,true);
-                      v.setChronometer(R.id.timer,
-                          SystemClock.elapsedRealtime()+remaining,
-                          null,true);
-                  } else {
-                      v.setChronometer(R.id.timer,
-                          SystemClock.elapsedRealtime(),null,false);
-                      v.setViewVisibility(R.id.timer,View.GONE);
+                  v.setChronometerCountDown(R.id.timer,true);
+
+                  v.setChronometer(
+                      R.id.timer,
+                      SystemClock.elapsedRealtime()+remaining,
+                      null,s.timer
+                  );
+
+                  v.setProgressBar(
+                      R.id.line,1000,s.progress(),false
+                  );
+
+                  Intent open=new Intent(c,MainActivity.class);
+
+                  PendingIntent click=PendingIntent.getActivity(
+                      c,1,open,
+                      PendingIntent.FLAG_UPDATE_CURRENT |
+                      PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  v.setOnClickPendingIntent(R.id.root,click);
+                  m.updateAppWidget(ids,v);
+
+                  Calendar mid=Calendar.getInstance();
+                  mid.add(Calendar.DAY_OF_MONTH,1);
+                  mid.set(Calendar.HOUR_OF_DAY,0);
+                  mid.set(Calendar.MINUTE,0);
+                  mid.set(Calendar.SECOND,1);
+                  mid.set(Calendar.MILLISECOND,0);
+
+                  long next=mid.getTimeInMillis();
+
+                  if(s.target>0)
+                      next=Math.min(next,s.target);
+
+                  plan(c,next,20,true);
+
+                  if(s.line){
+                      long minute=System.currentTimeMillis()+60000;
+                      plan(c,minute<next?minute:0,21,false);
+                  }else{
+                      plan(c,0,21,false);
                   }
-
-                  Intent launch=new Intent(c,MainActivity.class);
-
-                  PendingIntent open=PendingIntent.getActivity(
-                      c,1,launch,
-                      PendingIntent.FLAG_UPDATE_CURRENT|
-                      PendingIntent.FLAG_IMMUTABLE);
-
-                  v.setOnClickPendingIntent(R.id.box,open);
-                  manager.updateAppWidget(ids,v);
-
-                  AlarmManager alarm=
-                      c.getSystemService(AlarmManager.class);
-
-                  PendingIntent boundary=alarmIntent(c,20);
-                  PendingIntent progress=alarmIntent(c,21);
-
-                  alarm.cancel(boundary);
-                  alarm.cancel(progress);
-
-                  long now=System.currentTimeMillis();
-
-                  long midnight=LocalDate.now().plusDays(1)
-                      .atStartOfDay(ZoneId.systemDefault())
-                      .toInstant().toEpochMilli();
-
-                  long when=s.target>0?
-                      Math.min(s.target,midnight):midnight;
-
-                  when=Math.max(when,now+500);
-
-                  try {
-                      if(exact(alarm)) {
-                          alarm.setExactAndAllowWhileIdle(
-                              AlarmManager.RTC_WAKEUP,
-                              when,boundary);
-                      } else {
-                          alarm.setAndAllowWhileIdle(
-                              AlarmManager.RTC_WAKEUP,
-                              when,boundary);
-                      }
-                  } catch(SecurityException ex) {
-                      alarm.setAndAllowWhileIdle(
-                          AlarmManager.RTC_WAKEUP,when,boundary);
-                  }
-
-                  long minute=(now/60000L+1)*60000L;
-
-                  if(s.progress&&minute<when) {
-                      try {
-                          if(exact(alarm)) {
-                              alarm.setExact(
-                                  AlarmManager.RTC,
-                                  minute,progress);
-                          } else {
-                              alarm.set(
-                                  AlarmManager.RTC,
-                                  minute,progress);
-                          }
-                      } catch(SecurityException ex) {
-                          alarm.set(
-                              AlarmManager.RTC,
-                              minute,progress);
-                      }
-                  }
-              }
-
-              @Override
-              public void onDisabled(Context c) {
-                  AlarmManager alarm=
-                      c.getSystemService(AlarmManager.class);
-                  alarm.cancel(alarmIntent(c,20));
-                  alarm.cancel(alarmIntent(c,21));
-                  super.onDisabled(c);
               }
           }
           EOF
 
-      - name: Photo recognition
+      - name: Virtual School Recognition
         shell: bash
         run: |
-          cat > app/src/main/java/ru/moi/uroki2/PhotoReader.java <<'EOF'
-          package ru.moi.uroki2;
+          cat > app/src/main/java/ru/moi/uroki21/VirtualSchool.java <<'EOF'
+          package ru.moi.uroki21;
 
           import android.content.*;
           import android.graphics.*;
-          import android.net.Uri;
-          import android.media.ExifInterface;
-          import android.view.*;
+          import android.net.*;
+          import com.googlecode.tesseract.android.TessBaseAPI;
           import java.io.*;
           import java.util.*;
-          import com.googlecode.tesseract.android.TessBaseAPI;
+          import java.util.regex.*;
 
-          public class PhotoReader {
+          public class VirtualSchool {
 
-              static Bitmap load(Context c,Uri uri)throws Exception {
-                  BitmapFactory.Options options=
-                      new BitmapFactory.Options();
+              static Bitmap load(Context c,Uri uri)throws Exception{
 
-                  options.inJustDecodeBounds=true;
+                  BitmapFactory.Options o=new BitmapFactory.Options();
+                  o.inJustDecodeBounds=true;
 
-                  try(InputStream in=
-                      c.getContentResolver().openInputStream(uri)){
-                      BitmapFactory.decodeStream(in,null,options);
+                  try(InputStream in=c.getContentResolver()
+                      .openInputStream(uri)){
+                      BitmapFactory.decodeStream(in,null,o);
                   }
 
-                  int sample=1;
-                  while(Math.max(options.outWidth,
-                      options.outHeight)/sample>2600) {
-                      sample*=2;
+                  if(o.outWidth<=0||o.outHeight<=0)
+                      throw new Exception("Не удалось открыть изображение");
+
+                  o.inSampleSize=1;
+
+                  while(
+                      (long)o.outWidth*o.outHeight/
+                      o.inSampleSize/o.inSampleSize>11000000L
+                  ){
+                      o.inSampleSize*=2;
                   }
 
-                  options.inJustDecodeBounds=false;
-                  options.inSampleSize=sample;
-                  options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+                  o.inJustDecodeBounds=false;
+                  o.inPreferredConfig=Bitmap.Config.ARGB_8888;
 
-                  Bitmap b;
-                  try(InputStream in=
-                      c.getContentResolver().openInputStream(uri)){
-                      b=BitmapFactory.decodeStream(in,null,options);
-                  }
-
-                  if(b==null)throw new IOException("Фото не открыто");
-
-                  int rotation=0;
-
-                  try(InputStream in=
-                      c.getContentResolver().openInputStream(uri)) {
-                      ExifInterface exif=new ExifInterface(in);
-                      int o=exif.getAttributeInt(
-                          ExifInterface.TAG_ORIENTATION,1);
-                      if(o==6)rotation=90;
-                      if(o==3)rotation=180;
-                      if(o==8)rotation=270;
-                  } catch(Exception ignored){}
-
-                  if(rotation!=0) {
-                      Matrix m=new Matrix();
-                      m.postRotate(rotation);
-                      Bitmap rotated=Bitmap.createBitmap(
-                          b,0,0,b.getWidth(),b.getHeight(),m,true);
-                      if(rotated!=b)b.recycle();
-                      b=rotated;
-                  }
-
-                  return b;
-              }
-
-              static class Crop extends View {
                   Bitmap image;
-                  float scale,ox,oy;
-                  PointF[] points=new PointF[4];
-                  int count=0;
-                  Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
 
-                  Crop(Context c,Bitmap b) {
-                      super(c);
-                      image=b;
-                      setBackgroundColor(0xff111113);
+                  try(InputStream in=c.getContentResolver()
+                      .openInputStream(uri)){
+                      image=BitmapFactory.decodeStream(in,null,o);
                   }
 
-                  void reset() {
-                      count=0;
-                      invalidate();
-                  }
+                  if(image==null)
+                      throw new Exception("Не удалось загрузить скриншот");
 
-                  @Override
-                  protected void onDraw(Canvas canvas) {
-                      super.onDraw(canvas);
-
-                      scale=Math.min(
-                          getWidth()/(float)image.getWidth(),
-                          getHeight()/(float)image.getHeight());
-
-                      ox=(getWidth()-image.getWidth()*scale)/2;
-                      oy=(getHeight()-image.getHeight()*scale)/2;
-
-                      RectF dst=new RectF(ox,oy,
-                          ox+image.getWidth()*scale,
-                          oy+image.getHeight()*scale);
-
-                      canvas.drawBitmap(image,null,dst,null);
-
-                      paint.setColor(0xff4ade80);
-                      paint.setStrokeWidth(4);
-
-                      for(int i=0;i<count;i++) {
-                          float x=ox+points[i].x*scale;
-                          float y=oy+points[i].y*scale;
-
-                          canvas.drawCircle(x,y,9,paint);
-
-                          if(i>0) {
-                              canvas.drawLine(
-                                  ox+points[i-1].x*scale,
-                                  oy+points[i-1].y*scale,
-                                  x,y,paint);
-                          }
-                      }
-
-                      if(count==4) {
-                          canvas.drawLine(
-                              ox+points[3].x*scale,
-                              oy+points[3].y*scale,
-                              ox+points[0].x*scale,
-                              oy+points[0].y*scale,
-                              paint);
-                      }
-                  }
-
-                  @Override
-                  public boolean onTouchEvent(MotionEvent e) {
-                      if(e.getAction()==MotionEvent.ACTION_DOWN) {
-                          return true;
-                      }
-
-                      if(e.getAction()==MotionEvent.ACTION_UP&&scale>0) {
-                          float x=(e.getX()-ox)/scale;
-                          float y=(e.getY()-oy)/scale;
-
-                          if(x>=0&&y>=0&&
-                              x<image.getWidth()&&
-                              y<image.getHeight()) {
-
-                              if(count==4)count=0;
-
-                              points[count++]=new PointF(x,y);
-                              invalidate();
-                          }
-                          performClick();
-                      }
-                      return true;
-                  }
-
-                  @Override
-                  public boolean performClick() {
-                      super.performClick();
-                      return true;
-                  }
-
-                  Bitmap extract(int rows) {
-                      if(count!=4)throw new IllegalArgumentException();
-
-                      int width=1200;
-                      int height=rows*110;
-
-                      float[] src=new float[8];
-
-                      for(int i=0;i<4;i++) {
-                          src[i*2]=points[i].x;
-                          src[i*2+1]=points[i].y;
-                      }
-
-                      float[] dst={
-                          0,0,width,0,
-                          width,height,0,height
-                      };
-
-                      Matrix m=new Matrix();
-
-                      if(!m.setPolyToPoly(src,0,dst,0,4))
-                          throw new IllegalArgumentException();
-
-                      Bitmap out=Bitmap.createBitmap(
-                          width,height,Bitmap.Config.ARGB_8888);
-
-                      Canvas canvas=new Canvas(out);
-                      canvas.drawColor(Color.WHITE);
-
-                      Paint p=new Paint(Paint.FILTER_BITMAP_FLAG);
-                      canvas.drawBitmap(image,m,p);
-
-                      return out;
-                  }
+                  return image;
               }
 
-              static Bitmap clean(Bitmap source) {
-                  int w=source.getWidth();
-                  int h=source.getHeight();
+              static boolean blue(int color){
+                  int r=Color.red(color);
+                  int g=Color.green(color);
+                  int b=Color.blue(color);
 
-                  int[] pixels=new int[w*h];
-                  source.getPixels(pixels,0,w,0,0,w,h);
-
-                  long sum=0;
-
-                  for(int p:pixels) {
-                      sum+=(Color.red(p)*30+
-                          Color.green(p)*59+
-                          Color.blue(p)*11)/100;
-                  }
-
-                  int mean=(int)(sum/pixels.length);
-                  int threshold=Math.max(65,Math.min(210,mean-32));
-
-                  for(int y=0;y<h;y++) {
-                      int dark=0;
-
-                      for(int x=0;x<w;x++) {
-                          int index=y*w+x;
-                          int p=pixels[index];
-
-                          int grey=(Color.red(p)*30+
-                              Color.green(p)*59+
-                              Color.blue(p)*11)/100;
-
-                          if(grey<threshold) {
-                              pixels[index]=Color.BLACK;
-                              dark++;
-                          } else {
-                              pixels[index]=Color.WHITE;
-                          }
-                      }
-
-                      if(dark>w*0.65) {
-                          Arrays.fill(pixels,y*w,(y+1)*w,
-                              Color.WHITE);
-                      }
-                  }
-
-                  Bitmap result=Bitmap.createBitmap(
-                      w,h,Bitmap.Config.ARGB_8888);
-
-                  result.setPixels(pixels,0,w,0,0,w,h);
-
-                  return result;
+                  return r>165&&r<250&&
+                         g>=r&&b>g&&
+                         b-r>=7&&b-r<65&&b>210;
               }
 
-              static String normalize(String value) {
-                  if(value==null)return "";
+              static ArrayList<int[]> cards(Bitmap image){
 
-                  String s=value.replace('\n',' ')
-                      .replace('|',' ')
-                      .replaceAll("\\s+"," ").trim();
+                  ArrayList<int[]> list=new ArrayList<>();
 
-                  String t=s.toLowerCase(new Locale("ru"));
+                  int w=image.getWidth();
+                  int h=image.getHeight();
+                  int first=-1;
+                  int last=-1;
+                  int gap=Math.max(2,w/180);
 
-                  if(t.contains("биолог")&&
-                      !t.contains("егэ")&&t.length()<16)
+                  for(int y=0;y<h;y++){
+
+                      int count=0;
+
+                      for(int j=0;j<50;j++){
+
+                          int x=(int)(w*(0.05+j*0.90/50));
+
+                          if(blue(image.getPixel(x,y)))
+                              count++;
+                      }
+
+                      if(count>=27){
+                          if(first<0)first=y;
+                          last=y;
+                      }
+
+                      if(first>=0&&y-last>gap){
+
+                          int size=last-first+1;
+
+                          if(size>w*0.035&&size<w*0.18){
+                              list.add(new int[]{first,last+1});
+                          }
+
+                          first=-1;
+                      }
+                  }
+
+                  if(first>=0&&
+                     last-first>w*0.035&&
+                     last-first<w*0.18){
+
+                      list.add(new int[]{first,last+1});
+                  }
+
+                  return list;
+              }
+
+              static String read(
+                  TessBaseAPI api,Bitmap image,
+                  int x,int y,int w,int h,int threshold
+              ){
+
+                  if(x<0||y<0||
+                     x>=image.getWidth()||
+                     y>=image.getHeight())return "";
+
+                  w=Math.min(w,image.getWidth()-x);
+                  h=Math.min(h,image.getHeight()-y);
+
+                  if(w<5||h<5)return "";
+
+                  Bitmap part=Bitmap.createBitmap(
+                      image,x,y,w,h
+                  );
+
+                  int nh=100;
+                  int nw=Math.min(3500,Math.max(40,w*nh/h));
+
+                  Bitmap scaled=Bitmap.createScaledBitmap(
+                      part,nw,nh,true
+                  );
+
+                  Bitmap clean=Bitmap.createBitmap(
+                      nw+40,nh+30,Bitmap.Config.ARGB_8888
+                  );
+
+                  clean.eraseColor(Color.WHITE);
+
+                  int[] px=new int[nw*nh];
+
+                  scaled.getPixels(px,0,nw,0,0,nw,nh);
+
+                  for(int i=0;i<px.length;i++){
+
+                      int c=px[i];
+
+                      int brightness=(
+                          Color.red(c)*30+
+                          Color.green(c)*59+
+                          Color.blue(c)*11
+                      )/100;
+
+                      px[i]=brightness<threshold
+                          ?Color.BLACK:Color.WHITE;
+                  }
+
+                  clean.setPixels(px,0,nw,20,15,nw,nh);
+
+                  api.setPageSegMode(
+                      TessBaseAPI.PageSegMode.PSM_SINGLE_LINE
+                  );
+
+                  api.setImage(clean);
+                  String result=api.getUTF8Text();
+                  api.clear();
+
+                  clean.recycle();
+
+                  if(scaled!=part&&scaled!=image)
+                      scaled.recycle();
+
+                  if(part!=image)
+                      part.recycle();
+
+                  return result==null?"":result.trim();
+              }
+
+              static String subject(String raw){
+
+                  String s=raw.toLowerCase(
+                      new Locale("ru")
+                  ).replace('ё','е')
+                   .replaceAll("[^а-яa-z0-9]","");
+
+                  if(s.length()<3)return "";
+
+                  if(s.contains("егэ")||
+                     s.contains("подготовк")){
+
+                      if(s.contains("биол"))
+                          return "Подготовка к ЕГЭ по биологии";
+
+                      if(s.contains("хими"))
+                          return "Подготовка к ЕГЭ по химии";
+
+                      if(s.contains("физи"))
+                          return "Подготовка к ЕГЭ по физике";
+
+                      if(s.contains("матем"))
+                          return "Подготовка к ЕГЭ по математике";
+
+                      if(s.contains("русск"))
+                          return "Подготовка к ЕГЭ по русскому языку";
+
+                      if(s.contains("информ"))
+                          return "Подготовка к ЕГЭ по информатике";
+
+                      return "";
+                  }
+
+                  if(s.contains("горизонт"))
+                      return "Россия — мои горизонты";
+
+                  if(s.contains("разговор")||s.contains("важном"))
+                      return "Разговоры о важном";
+
+                  if(s.contains("функциональн"))
+                      return "Функциональная грамотность";
+
+                  if(s.contains("решениезадач")&&s.contains("хими"))
+                      return "Решение задач по химии";
+
+                  if(s.contains("биолог"))
                       return "Биология";
-                  if(t.contains("литератур"))return "Литература";
-                  if(t.contains("информат"))return "Информатика";
-                  if(t.contains("географ"))return "География";
-                  if(t.contains("истори")&&t.length()<14)
-                      return "История";
-                  if(t.contains("обществозн"))return "Обществознание";
-                  if(t.contains("иностр"))return "Иностранный язык";
-                  if(t.contains("рус")&&t.contains("язык"))
-                      return "Русский язык";
-                  if(t.contains("физ-ра")||t.contains("физкульт"))
-                      return "Физкультура";
-                  if(t.contains("физик")&&t.length()<13)
-                      return "Физика";
-                  if(t.contains("хими")&&t.length()<12)
-                      return "Химия";
-                  if(t.contains("математ")&&t.contains("(а"))
-                      return "Математика (А)";
-                  if(t.contains("математ")&&t.contains("(г"))
-                      return "Математика (Г)";
-                  if(t.contains("вероятност"))
-                      return "Вероятность и статистика";
-                  if(t.contains("индивидуальн"))
-                      return "Индивидуальный проект";
-                  if(t.contains("обзр"))return "ОБЗР";
 
-                  return s;
+                  if(s.contains("хими"))
+                      return "Химия";
+
+                  if(s.contains("алгеб"))
+                      return "Алгебра";
+
+                  if(s.contains("геометр"))
+                      return "Геометрия";
+
+                  if(s.contains("вероятност")||s.contains("статистик"))
+                      return "Вероятность и статистика";
+
+                  if(s.contains("математ"))
+                      return "Математика";
+
+                  if(s.contains("англий"))
+                      return "Английский язык";
+
+                  if(s.contains("немецк"))
+                      return "Немецкий язык";
+
+                  if(s.contains("иностран"))
+                      return "Иностранный язык";
+
+                  if(s.contains("литерат"))
+                      return "Литература";
+
+                  if(s.contains("русск"))
+                      return "Русский язык";
+
+                  if(s.contains("безопасност")||
+                     s.contains("защитырод")||
+                     s.contains("обзр"))
+                      return "ОБЗР";
+
+                  if(s.contains("физическ")||s.contains("физкульт"))
+                      return "Физкультура";
+
+                  if(s.contains("физик"))
+                      return "Физика";
+
+                  if(s.contains("истори"))
+                      return "История";
+
+                  if(s.contains("географ"))
+                      return "География";
+
+                  if(s.contains("обществозн"))
+                      return "Обществознание";
+
+                  if(s.contains("информат"))
+                      return "Информатика";
+
+                  if(s.contains("индивидуальн")||s.contains("проект"))
+                      return "Индивидуальный проект";
+
+                  if(s.contains("технолог"))
+                      return "Технология";
+
+                  if(s.contains("музык"))
+                      return "Музыка";
+
+                  if(s.contains("астроном"))
+                      return "Астрономия";
+
+                  if(s.contains("экономик"))
+                      return "Экономика";
+
+                  if(s.contains("черчени"))
+                      return "Черчение";
+
+                  if(s.contains("роднойязык"))
+                      return "Родной язык";
+
+                  if(s.contains("изобразительн"))
+                      return "ИЗО";
+
+                  return "";
               }
 
-              static String[] read(Context c,Bitmap image,int rows)
-                  throws Exception {
+              static int number(String text){
 
-                  File base=new File(c.getFilesDir(),"ocr");
+                  Matcher m=Pattern.compile(
+                      "(?<![0-9])([1-8])(?![0-9])"
+                  ).matcher(text);
+
+                  if(m.find())
+                      return Integer.parseInt(m.group(1));
+
+                  return 0;
+              }
+
+              static String[] scan(
+                  Context c,Bitmap image
+              )throws Exception{
+
+                  String[] result=new String[8];
+                  Arrays.fill(result,"");
+
+                  ArrayList<int[]> list=cards(image);
+
+                  if(list.isEmpty()){
+                      throw new Exception(
+                          "Не найдены карточки уроков. "+
+                          "Выбери полный скриншот Виртуальной школы "+
+                          "в светлой теме."
+                      );
+                  }
+
+                  File base=new File(c.getFilesDir(),"recognition");
                   File folder=new File(base,"tessdata");
                   folder.mkdirs();
 
                   File model=new File(folder,"rus.traineddata");
 
-                  if(!model.exists()||model.length()<100000) {
-                      File temp=new File(folder,"rus.tmp");
+                  if(!model.exists()||model.length()<100000){
 
-                      try(InputStream in=c.getAssets().open(
-                              "rus.traineddata");
-                          OutputStream out=new FileOutputStream(temp)) {
+                      File temp=new File(folder,"model.tmp");
 
-                          byte[] buffer=new byte[32768];
+                      try(
+                          InputStream in=c.getAssets()
+                              .open("rus.traineddata");
+                          OutputStream out=new FileOutputStream(temp)
+                      ){
+
+                          byte[] buffer=new byte[16384];
                           int n;
 
-                          while((n=in.read(buffer))!=-1) {
+                          while((n=in.read(buffer))!=-1)
                               out.write(buffer,0,n);
-                          }
                       }
 
                       if(model.exists())model.delete();
 
                       if(!temp.renameTo(model))
-                          throw new IOException("Ошибка модели");
+                          throw new Exception("Ошибка установки словаря");
                   }
 
                   TessBaseAPI api=new TessBaseAPI();
 
-                  try {
-                      if(!api.init(base.getAbsolutePath()+
-                          File.separator,"rus")) {
-                          throw new IOException("Ошибка запуска OCR");
-                      }
+                  if(!api.init(base.getAbsolutePath()+"/","rus")){
+                      throw new Exception(
+                          "Ошибка запуска распознавания русского языка"
+                      );
+                  }
 
-                      String[] result=new String[rows];
+                  try{
 
                       int w=image.getWidth();
-                      int rh=image.getHeight()/rows;
 
-                      for(int i=0;i<rows;i++) {
-                          Bitmap row=Bitmap.createBitmap(
-                              image,4,i*rh+3,w-8,rh-6);
+                      for(int[] card:list){
 
-                          Bitmap prepared=clean(row);
+                          int top=card[0];
+                          int bottom=card[1];
+                          int bh=bottom-top;
 
-                          api.setPageSegMode(
-                              TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK);
+                          String header=read(
+                              api,image,
+                              (int)(w*0.055),
+                              top+(int)(bh*0.10),
+                              (int)(w*0.26),
+                              (int)(bh*0.80),
+                              155
+                          );
 
-                          api.setImage(prepared);
+                          int lesson=number(header);
 
-                          String text=api.getUTF8Text();
-                          result[i]=normalize(text);
+                          if(lesson==0){
 
-                          api.clear();
-                          row.recycle();
-                          prepared.recycle();
+                              header=read(
+                                  api,image,
+                                  (int)(w*0.055),
+                                  top+(int)(bh*0.08),
+                                  (int)(w*0.30),
+                                  (int)(bh*0.84),
+                                  185
+                              );
+
+                              lesson=number(header);
+                          }
+
+                          if(lesson<1||lesson>8)
+                              continue;
+
+                          int sy=bottom+(int)(bh*0.10);
+                          int sh=(int)(bh*0.83);
+
+                          String raw=read(
+                              api,image,
+                              (int)(w*0.055),sy,
+                              (int)(w*0.89),sh,155
+                          );
+
+                          String name=subject(raw);
+
+                          if(name.isEmpty()){
+
+                              raw=read(
+                                  api,image,
+                                  (int)(w*0.055),sy,
+                                  (int)(w*0.89),sh,190
+                              );
+
+                              name=subject(raw);
+                          }
+
+                          if(name.isEmpty())
+                              continue;
+
+                          int index=lesson-1;
+
+                          if(result[index].isEmpty()){
+                              result[index]=name;
+                          }else if(!Arrays.asList(
+                              result[index].split(" / ")
+                          ).contains(name)){
+                              result[index]+=" / "+name;
+                          }
                       }
 
-                      return result;
-                  } finally {
+                  }finally{
                       api.end();
                   }
+
+                  return result;
               }
           }
           EOF
 
-      - name: Application interface
+      - name: Application Interface
         shell: bash
         run: |
-          cat > app/src/main/java/ru/moi/uroki2/MainActivity.java <<'EOF'
-          package ru.moi.uroki2;
+          cat > app/src/main/java/ru/moi/uroki21/MainActivity.java <<'EOF'
+          package ru.moi.uroki21;
 
           import android.app.*;
           import android.content.*;
           import android.graphics.*;
           import android.graphics.drawable.*;
-          import android.net.Uri;
+          import android.net.*;
           import android.os.*;
-          import android.provider.Settings;
+          import android.provider.*;
+          import android.text.*;
           import android.view.*;
           import android.widget.*;
-          import java.time.*;
           import java.util.*;
 
           public class MainActivity extends Activity {
 
-              LinearLayout root,card,dayPanel;
-              ScrollView scroll;
+              EditText[][] subjects=new EditText[7][8];
+              EditText[][] rooms=new EditText[7][8];
 
-              TextView title,subtitle,timer;
-              ProgressBar line;
+              EditText[] starts=new EditText[8];
+              EditText[] ends=new EditText[8];
 
-              EditText[][] subjects=
-                  new EditText[7][Schedule.COUNT];
+              Button[] days=new Button[7];
 
-              EditText[][] rooms=
-                  new EditText[7][Schedule.COUNT];
+              LinearLayout lessons;
+              LinearLayout bells;
 
-              EditText[] starts=new EditText[Schedule.COUNT];
-              EditText[] ends=new EditText[Schedule.COUNT];
-
-              Button[] dayButtons=new Button[7];
+              TextView dayTitle;
+              TextView liveTitle;
+              TextView liveSub;
+              TextView liveTimer;
+              ProgressBar liveLine;
 
               SharedPreferences prefs;
+
               Handler handler=new Handler(Looper.getMainLooper());
 
               int selected=0;
               int photoDay=0;
-              boolean importing=false;
 
               static final int PHOTO=401;
 
-              int dp(int n) {
-                  return Math.round(n*
-                      getResources().getDisplayMetrics().density);
+              int green=Color.parseColor("#4ADE80");
+              int white=Color.WHITE;
+              int grey=Color.parseColor("#A1A1AA");
+              int dark=Color.parseColor("#101014");
+              int card=Color.parseColor("#202026");
+
+              int dp(int value){
+                  return Math.round(
+                      value*getResources().getDisplayMetrics().density
+                  );
               }
 
-              GradientDrawable bg(int color,int radius) {
-                  GradientDrawable d=new GradientDrawable();
-                  d.setColor(color);
-                  d.setCornerRadius(dp(radius));
-                  return d;
+              GradientDrawable background(int color,int radius){
+                  GradientDrawable g=new GradientDrawable();
+                  g.setColor(color);
+                  g.setCornerRadius(dp(radius));
+                  return g;
               }
 
-              TextView text(String value,int size) {
-                  TextView t=new TextView(this);
-                  t.setText(value);
-                  t.setTextSize(size);
-                  t.setTextColor(0xfffafafa);
-                  t.setPadding(dp(6),dp(5),dp(6),dp(5));
-                  return t;
-              }
-
-              TextView hint(String value) {
-                  TextView t=text(value,14);
-                  t.setTextColor(0xffa1a1aa);
-                  return t;
-              }
-
-              LinearLayout column() {
+              LinearLayout box(boolean horizontal){
                   LinearLayout l=new LinearLayout(this);
-                  l.setOrientation(LinearLayout.VERTICAL);
-                  return l;
-              }
 
-              LinearLayout row() {
-                  LinearLayout l=new LinearLayout(this);
-                  l.setOrientation(LinearLayout.HORIZONTAL);
+                  l.setOrientation(
+                      horizontal?
+                      LinearLayout.HORIZONTAL:
+                      LinearLayout.VERTICAL
+                  );
+
                   l.setGravity(Gravity.CENTER_VERTICAL);
+
                   return l;
               }
 
-              LinearLayout.LayoutParams weight(float value) {
-                  LinearLayout.LayoutParams lp=
-                      new LinearLayout.LayoutParams(0,-2,value);
-                  lp.setMargins(dp(3),dp(4),dp(3),dp(4));
-                  return lp;
+              TextView text(String s,int size,int color){
+                  TextView t=new TextView(this);
+                  t.setText(s);
+                  t.setTextSize(size);
+                  t.setTextColor(color);
+                  t.setPadding(0,dp(4),0,dp(4));
+                  return t;
               }
 
-              void section(String value) {
-                  TextView t=text(value,21);
-                  t.setTypeface(null,Typeface.BOLD);
-                  t.setPadding(dp(5),dp(21),dp(5),dp(10));
-                  root.addView(t);
-              }
+              Button button(String s){
 
-              Button button(String name,int color) {
                   Button b=new Button(this);
-                  b.setText(name);
+                  b.setText(s);
+                  b.setTextColor(white);
+                  b.setTextSize(14);
                   b.setAllCaps(false);
-                  b.setTextSize(16);
-                  b.setTextColor(Color.WHITE);
-                  b.setBackground(bg(color,15));
-
-                  LinearLayout.LayoutParams lp=
-                      new LinearLayout.LayoutParams(-1,dp(52));
-
-                  lp.setMargins(0,dp(5),0,dp(5));
-                  b.setLayoutParams(lp);
+                  b.setMinWidth(0);
+                  b.setMinimumWidth(0);
+                  b.setMinHeight(dp(46));
+                  b.setMinimumHeight(dp(46));
+                  b.setPadding(dp(5),dp(8),dp(5),dp(8));
+                  b.setBackground(background(card,13));
                   return b;
               }
 
-              EditText field(String value,String placeholder) {
-                  EditText e=new EditText(this);
-                  e.setText(value);
-                  e.setHint(placeholder);
-                  e.setSingleLine(true);
-                  e.setTextColor(Color.WHITE);
-                  e.setHintTextColor(0xff71717a);
-                  e.setTextSize(15);
+              EditText field(String value,String hint){
 
-                  e.setPadding(dp(9),dp(14),dp(9),dp(14));
-                  e.setBackground(bg(0xff27272a,12));
+                  EditText e=new EditText(this);
+
+                  e.setText(value);
+                  e.setHint(hint);
+                  e.setTextColor(white);
+                  e.setHintTextColor(grey);
+                  e.setTextSize(15);
+                  e.setSingleLine(true);
+                  e.setPadding(dp(10),dp(12),dp(10),dp(12));
+                  e.setBackground(background(card,12));
 
                   return e;
               }
 
-              void message(String s) {
+              void add(ViewGroup parent,View v,int margin){
+
+                  LinearLayout.LayoutParams p=
+                      new LinearLayout.LayoutParams(-1,-2);
+
+                  p.setMargins(0,dp(margin),0,0);
+                  parent.addView(v,p);
+              }
+
+              void weighted(
+                  LinearLayout parent,View view,float weight
+              ){
+
+                  LinearLayout.LayoutParams p=
+                      new LinearLayout.LayoutParams(0,-2,weight);
+
+                  p.setMargins(dp(2),0,dp(2),0);
+                  parent.addView(view,p);
+              }
+
+              void toast(String s){
                   Toast.makeText(this,s,Toast.LENGTH_LONG).show();
               }
 
-              @Override
-              protected void onCreate(Bundle saved) {
-                  super.onCreate(saved);
+              public void onCreate(Bundle state){
+
+                  super.onCreate(state);
 
                   prefs=Schedule.prefs(this);
-                  selected=LocalDate.now().getDayOfWeek()
-                      .getValue()-1;
+                  selected=Schedule.today();
 
-                  if(saved!=null) {
-                      selected=saved.getInt("selected",selected);
-                      photoDay=saved.getInt("photoDay",selected);
+                  if(state!=null){
+                      selected=state.getInt("day",selected);
+                      photoDay=state.getInt("photoDay",selected);
                   }
 
-                  getWindow().setStatusBarColor(0xff101012);
-                  getWindow().setNavigationBarColor(0xff101012);
+                  getWindow().setStatusBarColor(dark);
+                  getWindow().setNavigationBarColor(dark);
 
-                  scroll=new ScrollView(this);
-                  scroll.setBackgroundColor(0xff101012);
+                  ScrollView scroll=new ScrollView(this);
+                  scroll.setBackgroundColor(dark);
+                  scroll.setFillViewport(true);
 
-                  root=column();
-                  root.setPadding(dp(16),dp(16),dp(16),dp(42));
+                  LinearLayout main=box(false);
+                  main.setGravity(Gravity.TOP);
+                  main.setPadding(dp(16),dp(18),dp(16),dp(35));
 
-                  scroll.addView(root);
+                  scroll.addView(main);
                   setContentView(scroll);
 
-                  TextView header=text("Мои уроки",32);
-                  header.setTypeface(null,Typeface.BOLD);
-
-                  root.addView(header);
-                  root.addView(hint(
-                      Schedule.DAYS[
-                          LocalDate.now().getDayOfWeek().getValue()-1]
-                      +"  ·  "+LocalDate.now().format(
-                          java.time.format.DateTimeFormatter
-                          .ofPattern("dd.MM.yyyy"))));
-
-                  card=column();
-                  card.setBackground(bg(0xff202023,22));
-                  card.setPadding(dp(13),dp(15),dp(13),dp(15));
-
-                  title=text("",22);
+                  TextView title=text("Мои уроки",29,white);
                   title.setTypeface(null,Typeface.BOLD);
+                  add(main,title,0);
 
-                  timer=text("",35);
-                  timer.setTypeface(null,Typeface.BOLD);
+                  add(main,text("Расписание и звонки · 2.1",14,grey),0);
 
-                  subtitle=text("",15);
-                  subtitle.setTextColor(0xffd4d4d8);
+                  LinearLayout preview=box(false);
+                  preview.setPadding(dp(16),dp(12),dp(16),dp(15));
+                  preview.setBackground(background(card,20));
 
-                  line=new ProgressBar(this,null,
-                      android.R.attr.progressBarStyleHorizontal);
+                  LinearLayout headline=box(true);
 
-                  line.setIndeterminate(false);
-                  line.setMax(1000);
-                  line.setProgressTintList(null);
-                  line.setProgressBackgroundTintList(null);
+                  liveTitle=text("",18,white);
+                  liveTitle.setTypeface(null,Typeface.BOLD);
 
-                  line.setProgressDrawable(
-                      getDrawable(R.drawable.progress_line));
+                  liveTimer=text("",19,green);
+                  liveTimer.setTypeface(null,Typeface.BOLD);
+
+                  weighted(headline,liveTitle,1);
+                  headline.addView(liveTimer);
+
+                  add(preview,headline,0);
+
+                  liveSub=text("",14,grey);
+                  add(preview,liveSub,0);
+
+                  liveLine=new ProgressBar(
+                      this,null,android.R.attr.progressBarStyleHorizontal
+                  );
+
+                  liveLine.setProgressDrawable(
+                      getDrawable(R.drawable.progress_line)
+                  );
+
+                  liveLine.setMax(1000);
 
                   LinearLayout.LayoutParams lp=
-                      new LinearLayout.LayoutParams(-1,dp(6));
+                      new LinearLayout.LayoutParams(-1,dp(5));
 
-                  lp.setMargins(dp(6),dp(8),dp(6),dp(8));
+                  lp.topMargin=dp(8);
+                  preview.addView(liveLine,lp);
 
-                  card.addView(title);
-                  card.addView(timer);
-                  card.addView(line,lp);
-                  card.addView(subtitle);
+                  add(main,preview,16);
 
-                  root.addView(card);
+                  add(main,text("День недели",18,white),18);
 
-                  section("Расписание");
+                  LinearLayout week=box(true);
 
-                  LinearLayout days=row();
+                  for(int d=0;d<7;d++){
 
-                  for(int i=0;i<7;i++) {
-                      final int day=i;
-                      Button b=button(Schedule.SHORT[i],0xff27272a);
+                      final int index=d;
 
-                      b.setTextSize(13);
-                      b.setMinWidth(0);
-                      b.setMinimumWidth(0);
-                      b.setPadding(0,0,0,0);
+                      days[d]=button(Schedule.SHORT[d]);
+                      days[d].setTextSize(13);
 
-                      LinearLayout.LayoutParams params=
-                          new LinearLayout.LayoutParams(0,dp(43),1);
+                      days[d].setOnClickListener(v->showDay(index));
 
-                      params.setMargins(dp(2),0,dp(2),0);
+                      weighted(week,days[d],1);
 
-                      b.setOnClickListener(v->showDay(day));
-                      dayButtons[i]=b;
-                      days.addView(b,params);
-                  }
+                      for(int i=0;i<8;i++){
 
-                  root.addView(days);
-
-                  for(int d=0;d<7;d++) {
-                      for(int i=0;i<Schedule.COUNT;i++) {
                           subjects[d][i]=field(
-                              prefs.getString(
-                                  Schedule.lessonKey(d,i),""),
-                              "Предмет");
+                              prefs.getString("l"+d+"_"+i,""),
+                              "Предмет"
+                          );
 
                           rooms[d][i]=field(
-                              prefs.getString(
-                                  Schedule.roomKey(d,i),""),
-                              "Каб.");
+                              prefs.getString("r"+d+"_"+i,""),
+                              "Каб."
+                          );
+
+                          if(state!=null){
+                              subjects[d][i].setText(
+                                  state.getString(
+                                      "l"+d+"_"+i,
+                                      subjects[d][i].getText().toString()
+                                  )
+                              );
+
+                              rooms[d][i].setText(
+                                  state.getString(
+                                      "r"+d+"_"+i,
+                                      rooms[d][i].getText().toString()
+                                  )
+                              );
+                          }
                       }
                   }
 
-                  Button photo=button(
-                      "Загрузить расписание по фото",0xff166534);
+                  add(main,week,8);
 
+                  dayTitle=text("",21,white);
+                  dayTitle.setTypeface(null,Typeface.BOLD);
+                  add(main,dayTitle,18);
+
+                  Button photo=button("Импорт из Виртуальной школы");
+                  photo.setBackground(background(0xFF17452F,14));
+                  photo.setTextColor(green);
                   photo.setOnClickListener(v->openPhoto());
-                  root.addView(photo);
 
-                  dayPanel=column();
-                  root.addView(dayPanel);
+                  add(main,photo,8);
+
+                  add(main,text(
+                      "Выбери полный скриншот расписания за один день. "+
+                      "Учителя и время звонков не импортируются.",
+                      13,grey
+                  ),5);
+
+                  lessons=box(false);
+                  add(main,lessons,8);
 
                   showDay(selected);
 
-                  Button save=button(
-                      "Сохранить расписание",0xff16a34a);
+                  Button clear=button("Очистить выбранный день");
 
-                  save.setOnClickListener(v->save());
-                  root.addView(save);
+                  clear.setTextColor(0xFFFCA5A5);
 
-                  section("Звонки");
+                  clear.setOnClickListener(v->
+                      new AlertDialog.Builder(this)
+                          .setTitle("Очистить расписание?")
+                          .setMessage(Schedule.DAYS[selected])
+                          .setNegativeButton("Отмена",null)
+                          .setPositiveButton("Очистить",(dialog,which)->{
 
-                  LinearLayout bells=column();
+                              for(int i=0;i<8;i++){
+                                  subjects[selected][i].setText("");
+                                  rooms[selected][i].setText("");
+                              }
+
+                          }).show()
+                  );
+
+                  add(main,clear,12);
+
+                  Button settings=button("Настройка звонков");
+
+                  bells=box(false);
                   bells.setVisibility(View.GONE);
 
-                  Button bellButton=button(
-                      "Настроить время уроков",0xff27272a);
-
-                  bellButton.setOnClickListener(v->{
+                  settings.setOnClickListener(v->
                       bells.setVisibility(
-                          bells.getVisibility()==View.GONE
-                          ?View.VISIBLE:View.GONE);
-                  });
+                          bells.getVisibility()==View.VISIBLE?
+                          View.GONE:View.VISIBLE
+                      )
+                  );
 
-                  root.addView(bellButton);
+                  add(main,settings,12);
+                  add(main,bells,6);
 
-                  bells.addView(hint(
-                      "№            Начало              Конец"));
+                  add(bells,text(
+                      "Начало и окончание урока · ЧЧ:ММ",
+                      14,grey
+                  ),0);
 
-                  for(int i=0;i<Schedule.COUNT;i++) {
-                      LinearLayout r=row();
+                  for(int i=0;i<8;i++){
 
-                      r.addView(text((i+1)+".",16),
-                          new LinearLayout.LayoutParams(dp(32),-2));
+                      LinearLayout row=box(true);
+
+                      TextView n=text((i+1)+".",15,green);
+                      n.setWidth(dp(26));
+
+                      row.addView(n);
 
                       starts[i]=field(
                           prefs.getString("s"+i,Schedule.START[i]),
-                          "08:15");
+                          "Начало"
+                      );
 
                       ends[i]=field(
                           prefs.getString("e"+i,Schedule.END[i]),
-                          "08:55");
+                          "Конец"
+                      );
 
-                      r.addView(starts[i],weight(1));
-                      r.addView(ends[i],weight(1));
-                      bells.addView(r);
+                      starts[i].setInputType(
+                          InputType.TYPE_CLASS_DATETIME|
+                          InputType.TYPE_DATETIME_VARIATION_TIME
+                      );
+
+                      ends[i].setInputType(
+                          InputType.TYPE_CLASS_DATETIME|
+                          InputType.TYPE_DATETIME_VARIATION_TIME
+                      );
+
+                      if(state!=null){
+                          starts[i].setText(
+                              state.getString(
+                                  "s"+i,starts[i].getText().toString()
+                              )
+                          );
+
+                          ends[i].setText(
+                              state.getString(
+                                  "e"+i,ends[i].getText().toString()
+                              )
+                          );
+                      }
+
+                      weighted(row,starts[i],1);
+                      weighted(row,ends[i],1);
+
+                      add(bells,row,7);
                   }
 
-                  Button saveBells=button(
-                      "Сохранить звонки",0xff16a34a);
+                  Button reset=button("Вернуть стандартные звонки");
 
-                  saveBells.setOnClickListener(v->save());
-                  bells.addView(saveBells);
+                  reset.setOnClickListener(v->{
+                      for(int i=0;i<8;i++){
+                          starts[i].setText(Schedule.START[i]);
+                          ends[i].setText(Schedule.END[i]);
+                      }
+                  });
 
-                  root.addView(bells);
+                  add(bells,reset,10);
 
-                  section("Виджет");
+                  Button save=button("Сохранить расписание");
 
-                  root.addView(hint(
-                      "Зажми свободное место на рабочем столе, "+
-                      "выбери «Виджеты» → «Мои уроки 2.0».\n\n"+
-                      "Зелёная линия показывает прошедшее время "+
-                      "урока или перемены."));
+                  save.setBackground(background(green,15));
+                  save.setTextColor(0xFF102117);
+                  save.setTextSize(17);
+                  save.setTypeface(null,Typeface.BOLD);
 
-                  if(Build.VERSION.SDK_INT>=31) {
-                      Button exact=button(
-                          "Разрешить точное обновление",0xff27272a);
+                  save.setOnClickListener(v->save());
 
-                      exact.setOnClickListener(v->{
-                          AlarmManager alarm=
-                              getSystemService(AlarmManager.class);
+                  add(main,save,18);
 
-                          if(alarm.canScheduleExactAlarms()) {
-                              message("Разрешение уже включено");
-                              return;
-                          }
+                  Button exact=button("Разрешить точные обновления виджета");
 
-                          try {
-                              startActivity(new Intent(
+                  exact.setOnClickListener(v->{
+
+                      if(Build.VERSION.SDK_INT>=31){
+
+                          try{
+                              Intent i=new Intent(
                                   Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                  Uri.parse("package:"+getPackageName())));
-                          } catch(Exception e) {
-                              message("Открой настройки будильников телефона");
+                                  Uri.parse("package:"+getPackageName())
+                              );
+
+                              startActivity(i);
+
+                          }catch(Exception e){
+                              toast("Открой настройки приложения");
                           }
-                      });
 
-                      root.addView(exact);
-                  }
+                      }else{
+                          toast("Дополнительное разрешение не требуется");
+                      }
+                  });
 
-                  root.addView(hint(
-                      "Мои уроки 2.0\n"+
-                      "Расписание хранится на этом телефоне."));
+                  add(main,exact,12);
+
+                  add(main,text(
+                      "Для добавления виджета удерживай свободное место "+
+                      "на рабочем столе → Виджеты → Мои уроки 2.1.",
+                      13,grey
+                  ),8);
               }
 
-              void showDay(int d) {
+              void showDay(int d){
+
                   selected=d;
+                  dayTitle.setText(Schedule.DAYS[d]);
 
-                  for(int i=0;i<7;i++) {
-                      dayButtons[i].setBackground(bg(
-                          i==d?0xff15803d:0xff27272a,11));
+                  for(int j=0;j<7;j++){
+
+                      days[j].setBackground(
+                          background(j==d?green:card,12)
+                      );
+
+                      days[j].setTextColor(
+                          j==d?0xFF102117:white
+                      );
                   }
 
-                  dayPanel.removeAllViews();
+                  lessons.removeAllViews();
 
-                  TextView label=text(Schedule.DAYS[d],19);
-                  label.setTypeface(null,Typeface.BOLD);
-                  dayPanel.addView(label);
+                  for(int i=0;i<8;i++){
 
-                  for(int i=0;i<Schedule.COUNT;i++) {
-                      LinearLayout r=row();
+                      LinearLayout row=box(true);
 
-                      r.addView(text((i+1)+".",15),
-                          new LinearLayout.LayoutParams(dp(30),-2));
+                      TextView number=text((i+1)+".",16,green);
 
-                      EditText subject=subjects[d][i];
-                      EditText room=rooms[d][i];
+                      number.setWidth(dp(26));
+                      number.setTypeface(null,Typeface.BOLD);
 
-                      if(subject.getParent()!=null)
-                          ((ViewGroup)subject.getParent())
-                              .removeView(subject);
+                      row.addView(number);
 
-                      if(room.getParent()!=null)
-                          ((ViewGroup)room.getParent())
-                              .removeView(room);
+                      EditText a=subjects[d][i];
+                      EditText b=rooms[d][i];
 
-                      r.addView(subject,weight(2.5f));
-                      r.addView(room,weight(1));
+                      if(a.getParent()!=null)
+                          ((ViewGroup)a.getParent()).removeView(a);
 
-                      dayPanel.addView(r);
+                      if(b.getParent()!=null)
+                          ((ViewGroup)b.getParent()).removeView(b);
+
+                      weighted(row,a,3.2f);
+                      weighted(row,b,1.2f);
+
+                      add(lessons,row,7);
                   }
-
-                  dayPanel.addView(hint(
-                      "Если урока нет, оставь поле пустым."));
               }
 
-              void save() {
-                  SharedPreferences.Editor editor=prefs.edit();
+              void save(){
 
-                  LocalTime previous=null;
+                  SharedPreferences.Editor edit=prefs.edit();
+                  int previous=-1;
 
-                  for(int i=0;i<Schedule.COUNT;i++) {
+                  for(int i=0;i<8;i++){
+
                       String a=starts[i].getText().toString().trim();
                       String b=ends[i].getText().toString().trim();
 
-                      try {
-                          String pattern=
-                              "(?:[01]\\d|2[0-3]):[0-5]\\d";
+                      int x=Schedule.minutes(a);
+                      int y=Schedule.minutes(b);
 
-                          if(!a.matches(pattern)||!b.matches(pattern))
-                              throw new Exception();
+                      if(x<0||y<0||y<=x||x<previous){
 
-                          LocalTime start=LocalTime.parse(a);
-                          LocalTime end=LocalTime.parse(b);
+                          bells.setVisibility(View.VISIBLE);
 
-                          if(!end.isAfter(start)||
-                              (previous!=null&&start.isBefore(previous)))
-                              throw new Exception();
+                          toast(
+                              "Проверь время "+(i+1)+" урока"
+                          );
 
-                          previous=end;
-
-                          editor.putString("s"+i,a);
-                          editor.putString("e"+i,b);
-
-                      } catch(Exception e) {
-                          message("Проверь время "+(i+1)+
-                              " урока. Формат: 08:15");
                           return;
                       }
+
+                      previous=y;
+
+                      edit.putString("s"+i,a);
+                      edit.putString("e"+i,b);
                   }
 
-                  for(int d=0;d<7;d++) {
-                      for(int i=0;i<Schedule.COUNT;i++) {
-                          editor.putString(
-                              Schedule.lessonKey(d,i),
-                              subjects[d][i].getText()
-                                  .toString().trim());
+                  for(int d=0;d<7;d++){
 
-                          editor.putString(
-                              Schedule.roomKey(d,i),
-                              rooms[d][i].getText()
-                                  .toString().trim());
+                      for(int i=0;i<8;i++){
+
+                          edit.putString(
+                              "l"+d+"_"+i,
+                              subjects[d][i].getText().toString().trim()
+                          );
+
+                          edit.putString(
+                              "r"+d+"_"+i,
+                              rooms[d][i].getText().toString().trim()
+                          );
                       }
                   }
 
-                  editor.apply();
-                  update();
+                  edit.apply();
+
                   SchoolWidget.refresh(this);
-                  message("Расписание сохранено!");
+                  updatePreview();
+
+                  toast("Расписание сохранено");
               }
 
-              void update() {
-                  Schedule.State s=Schedule.get(this);
-
-                  title.setText(s.title);
-                  subtitle.setText(s.subtitle);
-
-                  line.setVisibility(
-                      s.progress?View.VISIBLE:View.GONE);
-
-                  line.setProgress(s.value());
-
-                  if(s.target>0) {
-                      long seconds=Math.max(0,
-                          (s.target-System.currentTimeMillis()+999)/1000);
-
-                      long h=seconds/3600;
-                      long m=(seconds%3600)/60;
-                      long sec=seconds%60;
-
-                      timer.setVisibility(View.VISIBLE);
-
-                      timer.setText(h>0
-                          ?String.format(Locale.ROOT,
-                              "%02d:%02d:%02d",h,m,sec)
-                          :String.format(Locale.ROOT,
-                              "%02d:%02d",m,sec));
-                  } else {
-                      timer.setVisibility(View.GONE);
-                  }
-              }
-
-              void openPhoto() {
-                  if(importing)return;
+              void openPhoto(){
 
                   photoDay=selected;
 
-                  Intent intent=new Intent(
-                      Intent.ACTION_OPEN_DOCUMENT);
+                  Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
 
-                  intent.addCategory(Intent.CATEGORY_OPENABLE);
-                  intent.setType("image/*");
+                  i.addCategory(Intent.CATEGORY_OPENABLE);
+                  i.setType("image/*");
 
-                  try {
-                      startActivityForResult(intent,PHOTO);
-                  } catch(Exception e) {
-                      message("Не удалось открыть галерею");
+                  try{
+                      startActivityForResult(i,PHOTO);
+                  }catch(Exception e){
+                      toast("Не удалось открыть галерею");
                   }
               }
 
-              @Override
               protected void onActivityResult(
-                  int request,int result,Intent data) {
+                  int request,int result,Intent data
+              ){
 
                   super.onActivityResult(request,result,data);
 
                   if(request!=PHOTO||
-                      result!=RESULT_OK||
-                      data==null||data.getData()==null)return;
+                     result!=RESULT_OK||
+                     data==null||
+                     data.getData()==null)return;
 
                   Uri uri=data.getData();
+                  int d=photoDay;
 
-                  try {
-                      Bitmap image=PhotoReader.load(this,uri);
-                      cropDialog(image);
-                  } catch(Exception e) {
-                      message("Не удалось открыть фотографию");
+                  ProgressDialog progress=new ProgressDialog(this);
+
+                  progress.setTitle("Виртуальная школа");
+                  progress.setMessage("Распознаю названия предметов…");
+                  progress.setCancelable(false);
+                  progress.show();
+
+                  new Thread(()->{
+
+                      Bitmap image=null;
+
+                      try{
+
+                          image=VirtualSchool.load(
+                              getApplicationContext(),uri
+                          );
+
+                          String[] values=VirtualSchool.scan(
+                              getApplicationContext(),image
+                          );
+
+                          runOnUiThread(()->{
+
+                              if(isFinishing()||isDestroyed())return;
+
+                              progress.dismiss();
+                              review(values,d);
+                          });
+
+                      }catch(Exception|OutOfMemoryError|
+                              UnsatisfiedLinkError error){
+
+                          runOnUiThread(()->{
+
+                              if(isFinishing()||isDestroyed())return;
+
+                              progress.dismiss();
+
+                              new AlertDialog.Builder(this)
+                                  .setTitle("Ошибка распознавания")
+                                  .setMessage(
+                                      String.valueOf(error.getMessage())
+                                  )
+                                  .setPositiveButton("Хорошо",null)
+                                  .show();
+                          });
+
+                      }finally{
+
+                          if(image!=null&&!image.isRecycled())
+                              image.recycle();
+                      }
+                  }).start();
+              }
+
+              void review(String[] values,int d){
+
+                  ScrollView scroll=new ScrollView(this);
+
+                  LinearLayout panel=box(false);
+
+                  panel.setPadding(dp(16),dp(8),dp(16),dp(14));
+
+                  scroll.addView(panel);
+
+                  int count=0;
+
+                  for(String s:values)
+                      if(!s.isEmpty())count++;
+
+                  add(panel,text(
+                      "Распознано уроков: "+count+" из 8",
+                      16,green
+                  ),0);
+
+                  add(panel,text(
+                      count==0?
+                      "Предметы не распознаны. Попробуй другой скриншот "+
+                      "или введи названия вручную.":
+                      "Проверь предметы перед заполнением.",
+                      14,grey
+                  ),5);
+
+                  EditText[] fields=new EditText[8];
+
+                  for(int i=0;i<8;i++){
+
+                      add(panel,text(
+                          (i+1)+" урок",14,grey
+                      ),10);
+
+                      fields[i]=field(
+                          values[i],"Предмет не распознан"
+                      );
+
+                      fields[i].setSingleLine(false);
+                      fields[i].setMaxLines(3);
+
+                      add(panel,fields[i],3);
                   }
-              }
 
-              void cropDialog(Bitmap image) {
-                  LinearLayout content=column();
-
-                  content.setPadding(dp(12),dp(8),dp(12),dp(8));
-
-                  content.addView(hint(
-                      "Выдели только предметы одного дня, "+
-                      "без номеров и кабинетов.\n"+
-                      "Коснись четырёх углов по порядку:\n"+
-                      "1. Слева сверху, 2. Справа сверху,\n"+
-                      "3. Справа снизу, 4. Слева снизу."));
-
-                  PhotoReader.Crop crop=
-                      new PhotoReader.Crop(this,image);
-
-                  int height=getResources()
-                      .getDisplayMetrics().heightPixels;
-
-                  content.addView(crop,
-                      new LinearLayout.LayoutParams(
-                          -1,(int)(height*0.39)));
-
-                  LinearLayout controls=row();
-
-                  controls.addView(text("Строк:",15));
-
-                  Spinner spinner=new Spinner(this);
-
-                  String[] rows={
-                      "1","2","3","4","5","6","7","8"
-                  };
-
-                  ArrayAdapter<String> adapter=new ArrayAdapter<>(
-                      this,android.R.layout.simple_spinner_item,rows);
-
-                  adapter.setDropDownViewResource(
-                      android.R.layout.simple_spinner_dropdown_item);
-
-                  spinner.setAdapter(adapter);
-                  spinner.setSelection(7);
-
-                  controls.addView(spinner,weight(1));
-
-                  Button reset=button("Сброс",0xff3f3f46);
-                  reset.setOnClickListener(v->crop.reset());
-
-                  controls.addView(reset,weight(1));
-
-                  content.addView(controls);
-
-                  TextView status=hint(
-                      "Проверь количество строк на фотографии.");
-
-                  content.addView(status);
-
-                  AlertDialog dialog=new AlertDialog.Builder(this)
-                      .setTitle(Schedule.DAYS[photoDay])
-                      .setView(content)
+                  new AlertDialog.Builder(this)
+                      .setTitle(Schedule.DAYS[d])
+                      .setView(scroll)
                       .setNegativeButton("Отмена",null)
-                      .setPositiveButton("Распознать",null)
-                      .create();
+                      .setPositiveButton("Заполнить",(dialog,which)->{
 
-                  dialog.show();
+                          for(int i=0;i<8;i++){
 
-                  dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                      .setOnClickListener(v->{
+                              String value=fields[i]
+                                  .getText().toString().trim();
 
-                      if(crop.count!=4) {
-                          message("Сначала отметь четыре угла");
-                          return;
-                      }
-
-                      int n=spinner.getSelectedItemPosition()+1;
-
-                      Bitmap part;
-
-                      try {
-                          part=crop.extract(n);
-                      } catch(Exception e) {
-                          message("Выдели область заново");
-                          return;
-                      }
-
-                      importing=true;
-
-                      dialog.setCancelable(false);
-
-                      dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                          .setEnabled(false);
-
-                      dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                          .setEnabled(false);
-
-                      status.setText("Распознаю предметы…");
-
-                      int targetDay=photoDay;
-
-                      new Thread(()->{
-                          try {
-                              String[] found=PhotoReader.read(
-                                  getApplicationContext(),part,n);
-
-                              runOnUiThread(()->{
-                                  importing=false;
-
-                                  if(isFinishing()||isDestroyed())
-                                      return;
-
-                                  dialog.dismiss();
-                                  showDay(targetDay);
-
-                                  int count=0;
-
-                                  for(int i=0;i<found.length;i++) {
-                                      if(!found[i].trim().isEmpty()) {
-                                          subjects[targetDay][i]
-                                              .setText(found[i]);
-                                          count++;
-                                      }
-                                  }
-
-                                  message("Распознано строк: "+count+
-                                      ". Проверь предметы и нажми "+
-                                      "«Сохранить расписание».");
-                              });
-
-                          } catch(Exception|LinkageError e) {
-                              runOnUiThread(()->{
-                                  importing=false;
-
-                                  if(isFinishing()||isDestroyed())
-                                      return;
-
-                                  dialog.dismiss();
-
-                                  message("Ошибка распознавания. "+
-                                      "Попробуй более чёткое фото.");
-                              });
-                          } finally {
-                              part.recycle();
+                              if(!value.isEmpty())
+                                  subjects[d][i].setText(value);
                           }
-                      }).start();
-                  });
+
+                          showDay(d);
+                          toast("Проверь расписание и нажми Сохранить");
+                      })
+                      .show();
               }
 
-              Runnable tick=new Runnable() {
-                  @Override
-                  public void run() {
-                      update();
+              void updatePreview(){
+
+                  Schedule.State s=Schedule.get(this);
+
+                  liveTitle.setText(s.title);
+                  liveSub.setText(s.sub);
+
+                  liveTimer.setText(
+                      s.timer?Schedule.remaining(s.target):""
+                  );
+
+                  liveTimer.setVisibility(
+                      s.timer?View.VISIBLE:View.GONE
+                  );
+
+                  liveLine.setVisibility(
+                      s.line?View.VISIBLE:View.GONE
+                  );
+
+                  liveLine.setProgress(s.progress());
+              }
+
+              Runnable tick=new Runnable(){
+                  public void run(){
+                      updatePreview();
                       handler.postDelayed(this,1000);
                   }
               };
 
-              @Override
-              protected void onSaveInstanceState(Bundle out) {
-                  super.onSaveInstanceState(out);
-                  out.putInt("selected",selected);
-                  out.putInt("photoDay",photoDay);
-              }
-
-              @Override
-              protected void onResume() {
+              protected void onResume(){
                   super.onResume();
                   handler.removeCallbacks(tick);
                   handler.post(tick);
                   SchoolWidget.refresh(this);
               }
 
-              @Override
-              protected void onPause() {
+              protected void onPause(){
                   handler.removeCallbacks(tick);
                   super.onPause();
+              }
+
+              protected void onSaveInstanceState(Bundle out){
+
+                  super.onSaveInstanceState(out);
+
+                  out.putInt("day",selected);
+                  out.putInt("photoDay",photoDay);
+
+                  for(int d=0;d<7;d++){
+
+                      for(int i=0;i<8;i++){
+
+                          out.putString(
+                              "l"+d+"_"+i,
+                              subjects[d][i].getText().toString()
+                          );
+
+                          out.putString(
+                              "r"+d+"_"+i,
+                              rooms[d][i].getText().toString()
+                          );
+                      }
+                  }
+
+                  for(int i=0;i<8;i++){
+
+                      out.putString(
+                          "s"+i,starts[i].getText().toString()
+                      );
+
+                      out.putString(
+                          "e"+i,ends[i].getText().toString()
+                      );
+                  }
               }
           }
           EOF
 
-      - name: Download Russian OCR model
+      - name: Download Russian OCR Model
         shell: bash
         run: |
           curl -fL --retry 3 \
@@ -1691,12 +1873,14 @@ jobs:
         shell: bash
         run: |
           gradle --no-daemon assembleDebug --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk Moi-Uroki-2.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Moi-Uroki-2.1.apk
 
       - name: Download APK
         uses: actions/upload-artifact@v4
         with:
-          name: Moi-Uroki-2.0
-          path: Moi-Uroki-2.0.apk
+          name: Moi-Uroki-2.1
+          path: Moi-Uroki-2.1.apk
           if-no-files-found: error
           retention-days: 30
+
+# MOI UROKI 2.1 COMPLETE
