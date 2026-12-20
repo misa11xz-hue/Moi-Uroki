@@ -1,4 +1,4 @@
-name: Moi Uroki APK
+name: Moi Uroki 2.0
 
 on:
   push:
@@ -11,6 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Setup Java
@@ -18,23 +19,30 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          
-      - name: Install Android SDK
+
+      - name: Android SDK
+        shell: bash
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
+          fi
+          if [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Create application
+      - name: Create project
         shell: bash
         run: |
-          mkdir -p app/src/main/java/ru/moi/uroki
+          mkdir -p app/src/main/java/ru/moi/uroki2
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/xml
           mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/assets
 
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -50,7 +58,7 @@ jobs:
                   mavenCentral()
               }
           }
-          rootProject.name = "MoiUroki"
+          rootProject.name = "MoiUroki2"
           include ':app'
           EOF
 
@@ -60,51 +68,74 @@ jobs:
           }
           EOF
 
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          android.enableJetifier=true
+          org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8
+          EOF
+
           cat > app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
           }
 
           android {
-              namespace 'ru.moi.uroki'
+              namespace 'ru.moi.uroki2'
               compileSdk 35
 
               defaultConfig {
-                  applicationId "ru.moi.uroki"
+                  applicationId "ru.moi.uroki2"
                   minSdk 26
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 20
+                  versionName "2.0"
               }
 
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
               }
+
+              packaging {
+                  jniLibs {
+                      useLegacyPackaging = true
+                  }
+              }
+          }
+
+          dependencies {
+              implementation 'com.rmtheis:tess-two:9.1.0'
           }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
               <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+
               <application
-                  android:label="Мои уроки"
+                  android:label="Мои уроки 2.0"
                   android:icon="@drawable/icon"
                   android:allowBackup="false"
                   android:theme="@android:style/Theme.Material.NoActionBar">
+
                   <activity
                       android:name=".MainActivity"
-                      android:windowSoftInputMode="adjustResize"
-                      android:exported="true">
+                      android:exported="true"
+                      android:windowSoftInputMode="adjustResize">
+
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
+
                   </activity>
+
                   <receiver
                       android:name=".SchoolWidget"
                       android:exported="false">
+
                       <intent-filter>
                           <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                           <action android:name="android.intent.action.BOOT_COMPLETED"/>
@@ -113,10 +144,13 @@ jobs:
                           <action android:name="android.intent.action.DATE_CHANGED"/>
                           <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
                       </intent-filter>
+
                       <meta-data
                           android:name="android.appwidget.provider"
                           android:resource="@xml/widget_info"/>
+
                   </receiver>
+
               </application>
           </manifest>
           EOF
@@ -127,24 +161,59 @@ jobs:
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-              <path android:fillColor="#2563EB"
+              <path
+                  android:fillColor="#18181B"
                   android:pathData="M0,0H108V108H0Z"/>
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M22,29L49,35L49,80L22,74ZM59,35L86,29L86,74L59,80Z"/>
-              <path android:fillColor="#93C5FD"
-                  android:pathData="M51,35H57V81H51Z"/>
+              <path
+                  android:fillColor="#4ADE80"
+                  android:pathData="M22,27L50,34L50,78L22,71ZM58,34L86,27L86,71L58,78Z"/>
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M52,34H56V79H52Z"/>
           </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/widget_bg.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <solid android:color="#18181B"/>
+              <corners android:radius="20dp"/>
+          </shape>
+          EOF
+
+          cat > app/src/main/res/drawable/progress_line.xml <<'EOF'
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <item android:id="@android:id/background">
+                  <shape android:shape="rectangle">
+                      <corners android:radius="4dp"/>
+                      <solid android:color="#3F3F46"/>
+                  </shape>
+              </item>
+
+              <item android:id="@android:id/progress">
+                  <scale
+                      android:scaleWidth="100%"
+                      android:scaleGravity="left">
+                      <shape android:shape="rectangle">
+                          <corners android:radius="4dp"/>
+                          <solid android:color="#4ADE80"/>
+                      </shape>
+                  </scale>
+              </item>
+
+          </layer-list>
           EOF
 
           cat > app/src/main/res/xml/widget_info.xml <<'EOF'
           <appwidget-provider
               xmlns:android="http://schemas.android.com/apk/res/android"
               android:minWidth="250dp"
-              android:minHeight="130dp"
+              android:minHeight="58dp"
               android:minResizeWidth="180dp"
-              android:minResizeHeight="120dp"
+              android:minResizeHeight="54dp"
               android:targetCellWidth="4"
-              android:targetCellHeight="2"
+              android:targetCellHeight="1"
               android:updatePeriodMillis="1800000"
               android:initialLayout="@layout/widget"
               android:resizeMode="horizontal|vertical"
@@ -157,55 +226,79 @@ jobs:
               android:id="@+id/box"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
+              android:background="@drawable/widget_bg"
               android:orientation="vertical"
               android:gravity="center_vertical"
-              android:padding="13dp"
-              android:background="#2563EB">
+              android:paddingLeft="14dp"
+              android:paddingRight="14dp"
+              android:paddingTop="5dp"
+              android:paddingBottom="5dp">
 
-              <TextView
-                  android:id="@+id/title"
+              <LinearLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="Мои уроки"
-                  android:textColor="#FFFFFF"
-                  android:textSize="19sp"
-                  android:textStyle="bold"
-                  android:maxLines="1"
-                  android:ellipsize="end"/>
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical">
+
+                  <TextView
+                      android:id="@+id/title"
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:text="Мои уроки"
+                      android:textColor="#FFFFFF"
+                      android:textSize="16sp"
+                      android:textStyle="bold"
+                      android:includeFontPadding="false"
+                      android:maxLines="1"
+                      android:ellipsize="end"/>
+
+                  <Chronometer
+                      android:id="@+id/timer"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginLeft="7dp"
+                      android:countDown="true"
+                      android:textColor="#FFFFFF"
+                      android:textSize="17sp"
+                      android:includeFontPadding="false"
+                      android:textStyle="bold"/>
+
+              </LinearLayout>
+
+              <ProgressBar
+                  android:id="@+id/line"
+                  style="?android:attr/progressBarStyleHorizontal"
+                  android:layout_width="match_parent"
+                  android:layout_height="5dp"
+                  android:layout_marginTop="5dp"
+                  android:layout_marginBottom="5dp"
+                  android:indeterminate="false"
+                  android:max="1000"
+                  android:progress="0"
+                  android:progressDrawable="@drawable/progress_line"
+                  android:progressTint="@null"
+                  android:progressBackgroundTint="@null"/>
 
               <TextView
-                  android:id="@+id/info"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:text="Расписание занятий"
-                  android:textColor="#E2E8F0"
-                  android:textSize="14sp"
-                  android:maxLines="1"
-                  android:ellipsize="end"/>
-
-              <Chronometer
-                  android:id="@+id/timer"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:countDown="true"
-                  android:textColor="#FFFFFF"
-                  android:textSize="29sp"
-                  android:textStyle="bold"/>
-
-              <TextView
-                  android:id="@+id/next"
+                  android:id="@+id/subtitle"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:text="Нажми для настройки"
-                  android:textColor="#FFFFFF"
-                  android:textSize="14sp"
-                  android:maxLines="2"
-                  android:ellipsize="end"/>
+                  android:textSize="12sp"
+                  android:includeFontPadding="false"
+                  android:maxLines="1"
+                  android:ellipsize="end"
+                  android:textColor="#D4D4D8"/>
+
           </LinearLayout>
           EOF
 
-          cat > app/src/main/java/ru/moi/uroki/Schedule.java <<'EOF'
-          package ru.moi.uroki;
+      - name: Schedule engine
+        shell: bash
+        run: |
+          cat > app/src/main/java/ru/moi/uroki2/Schedule.java <<'EOF'
+          package ru.moi.uroki2;
 
           import android.content.*;
           import java.time.*;
@@ -214,563 +307,20 @@ jobs:
 
           public class Schedule {
 
-              static final String[] DAYS = {
+              static final int COUNT=8;
+
+              static final String[] DAYS={
                   "Понедельник","Вторник","Среда",
                   "Четверг","Пятница","Суббота","Воскресенье"
               };
 
-              static final String[] START = {
-                  "08:00","08:55","09:50","10:55",
-                  "12:00","12:55","13:50"
+              static final String[] SHORT={
+                  "Пн","Вт","Ср","Чт","Пт","Сб","Вс"
               };
 
-              static final String[] END = {
-                  "08:45","09:40","10:35","11:40",
-                  "12:45","13:40","14:35"
+              static final String[] START={
+                  "08:15","09:05","10:05","10:55",
+                  "11:45","12:35","13:25","14:15"
               };
 
-              static SharedPreferences prefs(Context c) {
-                  return c.getSharedPreferences("school",0);
-              }
-
-              static class State {
-                  String title="Мои уроки";
-                  String info="Добавь расписание";
-                  String next="Нажми для настройки";
-                  int color=0xff475569;
-                  long target=0;
-              }
-
-              static class Lesson {
-                  String name;
-                  int number;
-                  ZonedDateTime start,end;
-              }
-
-              static String time(ZonedDateTime t) {
-                  return t.format(DateTimeFormatter.ofPattern("HH:mm"));
-              }
-
-              static State get(Context c) {
-                  SharedPreferences p=prefs(c);
-                  ZonedDateTime now=ZonedDateTime.now();
-                  LocalDate today=now.toLocalDate();
-                  ArrayList<Lesson> list=new ArrayList<>();
-                  boolean finished=false;
-
-                  for(int offset=0;offset<=7;offset++) {
-                      LocalDate date=today.plusDays(offset);
-                      int day=date.getDayOfWeek().getValue()-1;
-
-                      for(int i=0;i<7;i++) {
-                          String name=p.getString("l"+day+"_"+i,"").trim();
-                          if(name.isEmpty())continue;
-
-                          Lesson l=new Lesson();
-                          l.name=name;
-                          l.number=i+1;
-                          l.start=date.atTime(LocalTime.parse(
-                              p.getString("s"+i,START[i])
-                          )).atZone(now.getZone());
-                          l.end=date.atTime(LocalTime.parse(
-                              p.getString("e"+i,END[i])
-                          )).atZone(now.getZone());
-
-                          if(!l.end.isAfter(now)) {
-                              if(offset==0)finished=true;
-                          } else {
-                              list.add(l);
-                          }
-                      }
-                  }
-
-                  State s=new State();
-                  if(list.isEmpty())return s;
-
-                  Lesson l=list.get(0);
-                  boolean same=l.start.toLocalDate().equals(today);
-
-                  if(!now.isBefore(l.start)) {
-                      s.title=l.number+" урок • "+l.name;
-                      s.info="До конца урока • "+time(l.end);
-                      s.color=0xff2563eb;
-                      s.target=l.end.toInstant().toEpochMilli();
-
-                      if(list.size()>1 &&
-                          list.get(1).start.toLocalDate().equals(today)) {
-                          Lesson n=list.get(1);
-                          s.next="Далее: "+n.name+" в "+time(n.start);
-                      } else {
-                          s.next="Последний урок на сегодня";
-                      }
-
-                  } else if(same && finished) {
-                      s.title="Перемена";
-                      s.info="До конца перемены • "+time(l.start);
-                      s.next=l.number+" урок: "+l.name;
-                      s.color=0xff15803d;
-                      s.target=l.start.toInstant().toEpochMilli();
-
-                  } else if(same) {
-                      s.title="Скоро в школу";
-                      s.info="До начала занятий";
-                      s.next=l.name+" в "+time(l.start);
-                      s.color=0xffc2410c;
-                      s.target=l.start.toInstant().toEpochMilli();
-
-                  } else {
-                      s.title=finished?"Уроки закончились!":"Сегодня выходной";
-                      s.info=DAYS[l.start.getDayOfWeek().getValue()-1]
-                          +" • "+time(l.start);
-                      s.next="Первый урок: "+l.name;
-                      s.color=0xff7c3aed;
-                  }
-
-                  return s;
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/ru/moi/uroki/MainActivity.java <<'EOF'
-          package ru.moi.uroki;
-
-          import android.app.*;
-          import android.content.*;
-          import android.graphics.*;
-          import android.graphics.drawable.*;
-          import android.net.Uri;
-          import android.os.*;
-          import android.provider.Settings;
-          import android.view.*;
-          import android.widget.*;
-          import java.time.*;
-          import java.util.*;
-
-          public class MainActivity extends Activity {
-
-              LinearLayout root,card;
-              TextView title,info,timer,next;
-              EditText[][] subjects=new EditText[7][7];
-              EditText[] starts=new EditText[7];
-              EditText[] ends=new EditText[7];
-              SharedPreferences prefs;
-              Handler handler=new Handler(Looper.getMainLooper());
-
-              int dp(int n) {
-                  return Math.round(n*getResources()
-                      .getDisplayMetrics().density);
-              }
-
-              GradientDrawable bg(int color,int radius) {
-                  GradientDrawable d=new GradientDrawable();
-                  d.setColor(color);
-                  d.setCornerRadius(dp(radius));
-                  return d;
-              }
-
-              TextView text(String value,int size) {
-                  TextView t=new TextView(this);
-                  t.setText(value);
-                  t.setTextSize(size);
-                  t.setTextColor(0xffffffff);
-                  t.setPadding(dp(8),dp(6),dp(8),dp(6));
-                  return t;
-              }
-
-              void section(String value) {
-                  TextView t=text(value,21);
-                  t.setTypeface(null,Typeface.BOLD);
-                  t.setPadding(dp(6),dp(24),dp(6),dp(12));
-                  root.addView(t);
-              }
-
-              Button button(String name,int color) {
-                  Button b=new Button(this);
-                  b.setText(name);
-                  b.setAllCaps(false);
-                  b.setTextSize(16);
-                  b.setTextColor(Color.WHITE);
-                  b.setBackground(bg(color,15));
-                  LinearLayout.LayoutParams lp=
-                      new LinearLayout.LayoutParams(-1,dp(54));
-                  lp.setMargins(0,dp(5),0,dp(5));
-                  b.setLayoutParams(lp);
-                  return b;
-              }
-
-              EditText field(String value,String hint) {
-                  EditText e=new EditText(this);
-                  e.setText(value);
-                  e.setHint(hint);
-                  e.setTextColor(Color.WHITE);
-                  e.setHintTextColor(0xff94a3b8);
-                  e.setTextSize(16);
-                  e.setSingleLine(true);
-                  e.setPadding(dp(12),dp(13),dp(12),dp(13));
-                  e.setBackground(bg(0xff1e293b,12));
-                  LinearLayout.LayoutParams lp=
-                      new LinearLayout.LayoutParams(-1,-2);
-                  lp.setMargins(0,dp(4),0,dp(4));
-                  e.setLayoutParams(lp);
-                  return e;
-              }
-
-              @Override
-              protected void onCreate(Bundle saved) {
-                  super.onCreate(saved);
-                  prefs=Schedule.prefs(this);
-                  getWindow().setStatusBarColor(0xff0f172a);
-                  getWindow().setNavigationBarColor(0xff0f172a);
-
-                  ScrollView scroll=new ScrollView(this);
-                  scroll.setBackgroundColor(0xff0f172a);
-                  root=new LinearLayout(this);
-                  root.setOrientation(LinearLayout.VERTICAL);
-                  root.setPadding(dp(16),dp(18),dp(16),dp(40));
-                  scroll.addView(root);
-                  setContentView(scroll);
-
-                  TextView header=text("Мои уроки",32);
-                  header.setTypeface(null,Typeface.BOLD);
-                  root.addView(header);
-
-                  int today=LocalDate.now().getDayOfWeek().getValue()-1;
-                  TextView date=text(Schedule.DAYS[today],17);
-                  date.setTextColor(0xff94a3b8);
-                  root.addView(date);
-
-                  card=new LinearLayout(this);
-                  card.setOrientation(LinearLayout.VERTICAL);
-                  card.setPadding(dp(12),dp(14),dp(12),dp(14));
-
-                  title=text("",23);
-                  title.setTypeface(null,Typeface.BOLD);
-                  info=text("",16);
-                  timer=text("",36);
-                  timer.setTypeface(null,Typeface.BOLD);
-                  next=text("",16);
-
-                  card.addView(title);
-                  card.addView(info);
-                  card.addView(timer);
-                  card.addView(next);
-                  root.addView(card);
-
-                  section("Расписание на неделю");
-                  root.addView(text(
-                      "Нажми на день недели и введи предметы. "+
-                      "Пустые уроки будут пропущены.",14));
-
-                  for(int d=0;d<7;d++) {
-                      Button day=button(Schedule.DAYS[d],
-                          d==today?0xff2563eb:0xff334155);
-                      root.addView(day);
-
-                      LinearLayout panel=new LinearLayout(this);
-                      panel.setOrientation(LinearLayout.VERTICAL);
-                      panel.setVisibility(View.GONE);
-
-                      for(int i=0;i<7;i++) {
-                          subjects[d][i]=field(
-                              prefs.getString("l"+d+"_"+i,""),
-                              (i+1)+" урок — предмет");
-                          panel.addView(subjects[d][i]);
-                      }
-
-                      day.setOnClickListener(v->{
-                          panel.setVisibility(
-                              panel.getVisibility()==View.GONE
-                              ?View.VISIBLE:View.GONE);
-                      });
-
-                      root.addView(panel);
-                  }
-
-                  section("Расписание звонков");
-                  root.addView(text(
-                      "Урок       Начало             Конец",15));
-
-                  for(int i=0;i<7;i++) {
-                      LinearLayout row=new LinearLayout(this);
-                      row.setGravity(Gravity.CENTER_VERTICAL);
-                      row.setOrientation(LinearLayout.HORIZONTAL);
-
-                      row.addView(text((i+1)+".",18),
-                          new LinearLayout.LayoutParams(dp(42),-2));
-
-                      starts[i]=field(
-                          prefs.getString("s"+i,Schedule.START[i]),
-                          "08:00");
-                      ends[i]=field(
-                          prefs.getString("e"+i,Schedule.END[i]),
-                          "08:45");
-
-                      LinearLayout.LayoutParams left=
-                          new LinearLayout.LayoutParams(0,-2,1);
-                      left.setMargins(dp(3),dp(4),dp(3),dp(4));
-                      LinearLayout.LayoutParams right=
-                          new LinearLayout.LayoutParams(0,-2,1);
-                      right.setMargins(dp(3),dp(4),dp(3),dp(4));
-
-                      row.addView(starts[i],left);
-                      row.addView(ends[i],right);
-                      root.addView(row);
-                  }
-
-                  root.addView(text(
-                      "Формат времени: 08:00. Перемены "+
-                      "рассчитываются автоматически.",14));
-
-                  Button save=button("Сохранить расписание",0xff16a34a);
-                  save.setOnClickListener(v->save());
-                  root.addView(save);
-
-                  section("Виджет");
-                  root.addView(text(
-                      "Зажми пустое место на рабочем столе, "+
-                      "выбери Виджеты → Мои уроки.",15));
-
-                  if(Build.VERSION.SDK_INT>=31) {
-                      Button exact=button(
-                          "Точное обновление виджета",0xff2563eb);
-                      exact.setOnClickListener(v->{
-                          AlarmManager a=getSystemService(
-                              AlarmManager.class);
-                          if(a.canScheduleExactAlarms()) {
-                              message("Разрешение уже включено");
-                              return;
-                          }
-                          try {
-                              startActivity(new Intent(
-                                  Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                  Uri.parse("package:"+getPackageName())));
-                          } catch(Exception e) {
-                              message("Открой настройки будильников телефона");
-                          }
-                      });
-                      root.addView(exact);
-                  }
-              }
-
-              void message(String s) {
-                  Toast.makeText(this,s,Toast.LENGTH_LONG).show();
-              }
-
-              void save() {
-                  SharedPreferences.Editor edit=prefs.edit();
-                  LocalTime previous=null;
-
-                  for(int i=0;i<7;i++) {
-                      String a=starts[i].getText().toString().trim();
-                      String b=ends[i].getText().toString().trim();
-                      try {
-                          String pattern="(?:[01]\\d|2[0-3]):[0-5]\\d";
-                          if(!a.matches(pattern)||!b.matches(pattern))
-                              throw new Exception();
-
-                          LocalTime start=LocalTime.parse(a);
-                          LocalTime end=LocalTime.parse(b);
-
-                          if(!end.isAfter(start)||
-                              (previous!=null&&start.isBefore(previous)))
-                              throw new Exception();
-
-                          previous=end;
-                          edit.putString("s"+i,a);
-                          edit.putString("e"+i,b);
-                      } catch(Exception ex) {
-                          message("Проверь время "+(i+1)+
-                              " урока. Пример: 08:00 — 08:45");
-                          return;
-                      }
-                  }
-
-                  for(int d=0;d<7;d++) {
-                      for(int i=0;i<7;i++) {
-                          edit.putString("l"+d+"_"+i,
-                              subjects[d][i].getText().toString().trim());
-                      }
-                  }
-
-                  edit.apply();
-                  update();
-                  SchoolWidget.refresh(this);
-                  message("Расписание сохранено!");
-              }
-
-              void update() {
-                  Schedule.State s=Schedule.get(this);
-                  title.setText(s.title);
-                  info.setText(s.info);
-                  next.setText(s.next);
-                  card.setBackground(bg(s.color,22));
-
-                  if(s.target>0) {
-                      long seconds=Math.max(0,
-                          (s.target-System.currentTimeMillis()+999)/1000);
-                      long h=seconds/3600;
-                      long m=(seconds%3600)/60;
-                      long sec=seconds%60;
-
-                      timer.setVisibility(View.VISIBLE);
-                      timer.setText(h>0
-                          ?String.format(Locale.ROOT,"%02d:%02d:%02d",h,m,sec)
-                          :String.format(Locale.ROOT,"%02d:%02d",m,sec));
-                  } else {
-                      timer.setVisibility(View.GONE);
-                  }
-              }
-
-              Runnable tick=new Runnable() {
-                  public void run() {
-                      update();
-                      handler.postDelayed(this,1000);
-                  }
-              };
-
-              @Override
-              protected void onResume() {
-                  super.onResume();
-                  handler.removeCallbacks(tick);
-                  handler.post(tick);
-                  SchoolWidget.refresh(this);
-              }
-
-              @Override
-              protected void onPause() {
-                  handler.removeCallbacks(tick);
-                  super.onPause();
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/ru/moi/uroki/SchoolWidget.java <<'EOF'
-          package ru.moi.uroki;
-
-          import android.app.*;
-          import android.appwidget.*;
-          import android.content.*;
-          import android.os.*;
-          import android.view.View;
-          import android.widget.RemoteViews;
-          import java.time.*;
-
-          public class SchoolWidget extends AppWidgetProvider {
-
-              static final String REFRESH="ru.moi.uroki.REFRESH";
-
-              static PendingIntent alarmIntent(Context c) {
-                  Intent i=new Intent(c,SchoolWidget.class);
-                  i.setAction(REFRESH);
-                  return PendingIntent.getBroadcast(c,20,i,
-                      PendingIntent.FLAG_UPDATE_CURRENT|
-                      PendingIntent.FLAG_IMMUTABLE);
-              }
-
-              @Override
-              public void onUpdate(Context c,
-                  AppWidgetManager manager,int[] ids) {
-                  refresh(c);
-              }
-
-              @Override
-              public void onReceive(Context c,Intent i) {
-                  super.onReceive(c,i);
-                  String a=i.getAction();
-
-                  if(REFRESH.equals(a)||
-                      Intent.ACTION_BOOT_COMPLETED.equals(a)||
-                      Intent.ACTION_TIME_CHANGED.equals(a)||
-                      Intent.ACTION_TIMEZONE_CHANGED.equals(a)||
-                      Intent.ACTION_DATE_CHANGED.equals(a)||
-                      "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(a)) {
-                      refresh(c);
-                  }
-              }
-
-              static void refresh(Context c) {
-                  AppWidgetManager manager=AppWidgetManager.getInstance(c);
-                  int[] ids=manager.getAppWidgetIds(
-                      new ComponentName(c,SchoolWidget.class));
-                  if(ids.length==0)return;
-
-                  Schedule.State s=Schedule.get(c);
-
-                  RemoteViews views=new RemoteViews(
-                      c.getPackageName(),R.layout.widget);
-
-                  views.setTextViewText(R.id.title,s.title);
-                  views.setTextViewText(R.id.info,s.info);
-                  views.setTextViewText(R.id.next,s.next);
-                  views.setInt(R.id.box,"setBackgroundColor",s.color);
-
-                  if(s.target>0) {
-                      long left=Math.max(0,
-                          s.target-System.currentTimeMillis());
-                      views.setViewVisibility(R.id.timer,View.VISIBLE);
-                      views.setChronometerCountDown(R.id.timer,true);
-                      views.setChronometer(R.id.timer,
-                          SystemClock.elapsedRealtime()+left,null,true);
-                  } else {
-                      views.setChronometer(R.id.timer,
-                          SystemClock.elapsedRealtime(),null,false);
-                      views.setViewVisibility(R.id.timer,View.GONE);
-                  }
-
-                  PendingIntent open=PendingIntent.getActivity(
-                      c,1,new Intent(c,MainActivity.class),
-                      PendingIntent.FLAG_UPDATE_CURRENT|
-                      PendingIntent.FLAG_IMMUTABLE);
-
-                  views.setOnClickPendingIntent(R.id.box,open);
-                  manager.updateAppWidget(ids,views);
-
-                  AlarmManager alarm=c.getSystemService(AlarmManager.class);
-                  PendingIntent pi=alarmIntent(c);
-                  alarm.cancel(pi);
-
-                  long midnight=LocalDate.now().plusDays(1)
-                      .atStartOfDay(ZoneId.systemDefault())
-                      .toInstant().toEpochMilli();
-
-                  long when=s.target>0
-                      ?Math.min(s.target,midnight):midnight;
-
-                  when=Math.max(when,System.currentTimeMillis()+500);
-
-                  try {
-                      if(Build.VERSION.SDK_INT<31||
-                          alarm.canScheduleExactAlarms()) {
-                          alarm.setExactAndAllowWhileIdle(
-                              AlarmManager.RTC_WAKEUP,when,pi);
-                      } else {
-                          alarm.setAndAllowWhileIdle(
-                              AlarmManager.RTC_WAKEUP,when,pi);
-                      }
-                  } catch(SecurityException e) {
-                      alarm.setAndAllowWhileIdle(
-                          AlarmManager.RTC_WAKEUP,when,pi);
-                  }
-              }
-
-              @Override
-              public void onDisabled(Context c) {
-                  c.getSystemService(AlarmManager.class)
-                      .cancel(alarmIntent(c));
-                  super.onDisabled(c);
-              }
-          }
-          EOF
-
-      - name: Build APK
-        run: |
-          gradle --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk Moi-Uroki.apk
-
-      - name: Download APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Moi-Uroki-APK
-          path: Moi-Uroki.apk
-          if-no-files-found: error
-          retention-days: 30
+              static final 
